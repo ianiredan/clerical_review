@@ -30,8 +30,8 @@ def import_file():
         try:
             schema = inspect_file(file.name, raw)
             st.markdown("**Record identifiers**")
-            st.caption("Choose one or more columns per side to include in the CSV export. "
-                       "The two sides can use different column names.")
+            st.caption("Selected keys appear first without comparison highlighting and are "
+                       "included in the CSV export. The two sides can use different column names.")
             selected = []
             for side, label in (("l", "Left (_l)"), ("r", "Right (_r)")):
                 options = schema.options(side)

@@ -73,7 +73,7 @@ th {font-weight:550;font-size:13.5px;color:#435365}
 thead th {height:41px;background:#f6f8fa;color:var(--ink);font-size:14px;font-weight:650}
 thead i {margin-right:8px;vertical-align:-3px;color:#52667a}
 td,th+th {border-left:1px solid var(--edge)}
-td {white-space:pre-wrap;background:var(--tint);font-size:15px;font-weight:480}
+td {white-space:pre-wrap;background:var(--tint,white);font-size:15px;font-weight:480}
 tbody i {color:var(--symbol)}
 tbody i svg {width:16px;height:16px;stroke-width:2.5}
 tbody tr:hover td,tbody tr:hover th {box-shadow:inset 0 0 0 80px #2f445109}

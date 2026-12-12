@@ -192,3 +192,35 @@ def test_optional_scores_do_not_enter_comparisons_or_export(review, scores, valu
     assert [field["label"] for field in model["fields"]] == ["ID"]
     imported.act("match")
     assert not {"match_probability", "match_weight"}.intersection(exported(imported)[0])
+
+
+@pytest.mark.parametrize("right", ["0001", "0002", ""])
+def test_selected_identifier_moves_to_top_without_comparison(review, right):
+    raw = f"name_l,name_r,code_l,code_r\nAna,Anna,0001,{right}\n".encode()
+    queue = load_queue("keys.csv", raw, ("code_l", "code_r"))
+    key, name = view(Review(queue, review.store), {})["fields"]
+    assert key == {"label": "Code", "status": "identifier", "left": "0001",
+                   "right": right or None, "edits": []}
+    assert name["label"] == "Name" and name["status"] == "different" and name["edits"]
+
+
+def test_keys_only_when_selected_and_source_metadata_stays_in_header(review):
+    raw = (b"source_dataset_l,source_dataset_r,a_l,a_r,id_l,id_r\n"
+           b"North,South,1,1,001,002\n")
+    for keys, expected in [((), ["exact", "different"]), (("id_l",), ["identifier", "exact"])]:
+        queue = load_queue("keys.csv", raw, keys)
+        model = view(Review(queue, review.store), {})
+        assert [field["status"] for field in model["fields"]] == expected
+        assert model["record_a"] == "North" and model["record_b"] == "South"
+        assert next(f for f in model["fields"] if f["label"] == "ID")["right"] == "002"
+
+
+def test_unpaired_key_components_precede_comparison_fields(review):
+    raw = b"name_l,name_r,region_l,register_l,account_r\nLee,Lee,A,0007,X99\n"
+    queue = load_queue("keys.csv", raw, ("register_l", "region_l", "account_r"))
+    fields = view(Review(queue, review.store), {})["fields"]
+    assert [(f["label"], f["left"], f["right"], f["status"]) for f in fields] == [
+        ("Register / Account", "0007", "X99", "identifier"),
+        ("Region", "A", None, "identifier"),
+        ("Name", "Lee", "Lee", "exact"),
+    ]

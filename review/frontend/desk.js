@@ -50,6 +50,13 @@ function renderTable(body, fields, onlyChanges) {
     row.className = field.status;
     const heading = document.createElement('th');
     heading.scope = 'row';
+    if (field.status === 'identifier') {
+      heading.textContent = field.label;
+      row.append(heading);
+      row.insertCell().textContent = field.left ?? '—';
+      row.insertCell().textContent = field.right ?? '—';
+      continue;
+    }
     const label = document.createElement('div');
     label.className = 'line';
     label.textContent = field.label;
@@ -97,7 +104,9 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   filter.checked = d.onlyChanges;
   filter.onchange = () => {
     renderTable(get('tbody'), d.fields, filter.checked);
-    get('#nothing').hidden = !!get('tbody').rows.length;
+    get('#nothing').hidden = filter.checked
+      ? !!get('tbody tr:not(.identifier)')
+      : !!get('tbody').rows.length;
   };
   filter.onchange();
 
@@ -161,6 +170,12 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
     else return;
     e.preventDefault();
   }
-  document.addEventListener('keydown', keydown);
-  return () => document.removeEventListener('keydown', keydown);
+  // Streamlit may render again on the same component before unmounting it.
+  // Only the current render should toggle the filter or trigger an action.
+  const host = root.host ?? root;
+  host.reviewKeys?.abort();
+  const keys = new AbortController();
+  host.reviewKeys = keys;
+  document.addEventListener('keydown', keydown, {signal: keys.signal});
+  return () => keys.abort();
 }

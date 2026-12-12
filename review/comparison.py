@@ -25,9 +25,13 @@ def source_text(value: Any) -> str | None:
     return str(value) if str(value) != "" else None
 
 
+def field_label(field: str) -> str:
+    return LABELS.get(field, field.replace("_", " ").capitalize())
+
+
 def compare(field: str, left: Any, right: Any) -> Comparison:
     a, b = source_text(left), source_text(right)
-    label = LABELS.get(field, field.replace("_", " ").capitalize())
+    label = field_label(field)
     edits = []
     if a is None or b is None:
         status = "empty" if a is b else "missing"

@@ -1,11 +1,13 @@
 """Translate workflow state into a single Streamlit component, one pair at a time."""
 from dataclasses import asdict
+from itertools import zip_longest
 from pathlib import Path
 from sqlite3 import Error as DatabaseError
 
 import streamlit as st
 
-from .comparison import compare, source_text
+from .comparison import Comparison, compare, field_label, source_text
+from .ingest import Queue
 from .workflow import LABELS, Review
 
 ASSETS = Path(__file__).parent / "frontend"
@@ -15,6 +17,29 @@ desk = st.components.v2.component(
     css=(ASSETS / "desk.css").read_text(encoding="utf-8"),
     js=(ASSETS / "desk.js").read_text(encoding="utf-8"),
 )
+
+
+def display_fields(queue: Queue, record: dict):
+    """Keep keys visible for identification without treating them as match evidence."""
+    keys = dict.fromkeys(col[:-2] for col in queue.identifiers if col[:-2] != "source_dataset")
+    # Keep paired fields intact even if the reviewer selected just one side.
+    for name in keys:
+        if name in queue.fields:
+            yield Comparison(field_label(name), "identifier", source_text(record[name + "_l"]),
+                             source_text(record[name + "_r"]), [])
+
+    # Different datasets can have unrelated key names or unequal numbers of key parts.
+    unpaired = [col for col in queue.identifiers if col[:-2] not in queue.fields]
+    left = [col for col in unpaired if col.endswith("_l")]
+    right = [col for col in unpaired if col.endswith("_r")]
+    for a, b in zip_longest(left, right):
+        label = " / ".join(field_label(col[:-2]) for col in (a, b) if col)
+        yield Comparison(label, "identifier", source_text(record.get(a)),
+                         source_text(record.get(b)), [])
+
+    for name in queue.fields:
+        if name != "source_dataset" and name not in keys:
+            yield compare(name, record[name + "_l"], record[name + "_r"])
 
 
 def view(review: Review, drafts: dict) -> dict:
@@ -39,8 +64,7 @@ def view(review: Review, drafts: dict) -> dict:
         "probability": source_text(record.get("match_probability")),
         "weight": source_text(record.get("match_weight")),
         "record_a": record_a, "record_b": record_b,
-        "fields": [asdict(compare(name, record[name + "_l"], record[name + "_r"]))
-                   for name in queue.fields if name != "source_dataset"],
+        "fields": [asdict(field) for field in display_fields(queue, record)],
     }
 
 

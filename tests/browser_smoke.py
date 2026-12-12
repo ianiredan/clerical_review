@@ -26,6 +26,12 @@ def smoke(page, port, screenshot):
     pair = page.locator("#number")
     expect(pair).to_have_text("1", timeout=15000)
     expect(page.locator("tbody tr")).to_have_count(14)
+    first = page.locator("tbody tr").first
+    expect(first).to_have_class("identifier")
+    expect(first.locator("th")).to_have_text("Unique ID")
+    expect(first.locator("i, mark")).to_have_count(0)
+    expect(first.locator("td").first).to_have_css("background-color", "rgb(255, 255, 255)")
+    expect(page.locator("tr.different mark").first).to_be_visible()
     expect(page.locator("#score")).to_be_hidden()
     if screenshot:
         page.screenshot(path=screenshot, full_page=True)
@@ -88,6 +94,7 @@ def smoke(page, port, screenshot):
     expect(pair).to_have_text("2")
     page.keyboard.press("d")
     expect(page.locator("tr.exact")).to_have_count(0)
+    expect(first).to_have_class("identifier")
     page.locator('[data-action="import"]').click()
     page.locator('input[type="file"]').set_input_files({
         "name": "example.csv", "mimeType": "text/csv",
@@ -104,6 +111,13 @@ def smoke(page, port, screenshot):
     expect(page.locator("#filename")).to_have_text("example.csv")
     expect(page.locator("#reveal")).to_be_disabled()
     expect(page.locator("tbody td").first).to_have_text("0001")
+    expect(page.locator("tr.identifier td")).to_have_text(["0001", "0002", "0012", "0345"])
+    expect(page.locator("tbody mark, tbody i")).to_have_count(0)
+    page.locator("#filter").check()
+    expect(page.locator("#nothing")).to_be_visible()
+    expect(page.locator("tr.identifier")).to_have_count(2)
+    page.keyboard.press("d")
+    expect(page.locator("#nothing")).to_be_hidden()
     page.locator('[data-action="cleanup"]').click()
     expect(pair).to_have_text("2")
     result = download_one_decision(page)
