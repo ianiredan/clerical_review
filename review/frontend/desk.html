@@ -1,0 +1,85 @@
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="#0a716a"/>
+        <rect x="8" y="8" width="13" height="17" rx="3" stroke="white" stroke-width="2.2"/>
+        <rect x="15" y="12" width="13" height="16" rx="3" fill="#0a716a" stroke="#94f4d4" stroke-width="2.2"/>
+      </svg>
+      Pairwise
+    </div>
+    <span class="subtitle">Clerical review</span>
+    <span class="spacer"></span>
+    <span class="dataset"><i data-icon="file"></i><span id="filename"></span></span>
+    <button data-action="import"><i data-icon="upload"></i>Import</button>
+    <button data-action="export"><i data-icon="download"></i>Export CSV</button>
+  </div>
+</header>
+<main class="wrap">
+  <div class="workspace">
+    <div class="toolbar">
+      <h1>Pair <span id="number"></span> <small>of <span id="total"></span></small></h1>
+      <span id="status"></span>
+      <span class="spacer"></span>
+      <div class="group">
+        <button data-action="previous" title="Previous pair (←)"><i data-icon="left"></i>Previous</button>
+        <button data-action="next" title="Next pair (→)">Next<i data-icon="right"></i></button>
+      </div>
+      <button data-action="skip" title="Next unreviewed pair (S)"><i data-icon="skip"></i>Skip</button>
+      <button data-action="undo" title="Undo last decision (U)"><i data-icon="undo"></i>Undo</button>
+    </div>
+    <div class="progress">
+      <div class="line"><strong>Review progress</strong><span id="percent"></span></div>
+      <progress id="bar" aria-label="Review progress"></progress>
+      <div class="line counts"><span id="reviewed"></span><span id="remaining"></span></div>
+    </div>
+    <section class="panel sheet" aria-label="Record comparison">
+      <div class="legend">
+        <span class="exact">Exact</span>
+        <span class="different">Different</span>
+        <span class="missing">One missing</span>
+        <span class="empty">Both missing</span>
+        <label class="filter"><input type="checkbox" id="filter" role="switch">Differences only</label>
+      </div>
+      <table>
+        <colgroup><col class="field"><col><col></colgroup>
+        <thead>
+          <tr><th>Field</th><th><i data-icon="person"></i>Record A</th><th><i data-icon="person"></i>Record B</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div id="nothing" hidden>No differing values or one-sided gaps in this pair.</div>
+    </section>
+    <aside>
+      <section class="panel decision">
+        <div class="line"><h2>Review decision</h2><button id="shortcuts" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><i data-icon="keyboard"></i></button></div>
+        <div class="actions">
+          <button data-action="match"><i data-icon="check"></i>Match<kbd>1</kbd></button>
+          <button data-action="non_match"><i data-icon="cross"></i>Non-match<kbd>2</kbd></button>
+          <button data-action="needs_review"><i data-icon="clock"></i>Needs review<kbd>3</kbd></button>
+          <button data-action="cleanup" title="Flag for cleanup and keep any existing match decision"><i data-icon="tool"></i>Manual cleanup<kbd>4</kbd></button>
+        </div>
+        <label class="also"><input type="checkbox" id="also">Also flag decision for cleanup</label>
+        <label for="comment" class="line comment">Reviewer comments <span>Optional</span></label>
+        <textarea id="comment" rows="3" placeholder="Add a note for this pair…" spellcheck="false"></textarea>
+        <div class="hint"><i data-icon="forward"></i>Decisions save and advance automatically.</div>
+      </section>
+      <section class="panel probability">
+        <div class="line"><strong>Match probability</strong><button id="reveal"><i data-icon="eye"></i><span>Show</span></button></div>
+        <div id="score" hidden></div>
+      </section>
+      <div id="notice" role="status"></div>
+    </aside>
+  </div>
+</main>
+<dialog aria-label="Keyboard shortcuts">
+  <div class="line"><h2>Keyboard shortcuts</h2><button id="close" aria-label="Close"><i data-icon="cross"></i></button></div>
+  <div class="line">Match / Non-match <span><kbd>1</kbd> <kbd>2</kbd></span></div>
+  <div class="line">Needs review / Manual cleanup <span><kbd>3</kbd> <kbd>4</kbd></span></div>
+  <div class="line">Previous / Next <span><kbd>←</kbd> <kbd>→</kbd></span></div>
+  <div class="line">Skip / Undo <span><kbd>S</kbd> <kbd>U</kbd></span></div>
+  <div class="line">Write a comment <kbd>C</kbd></div>
+  <div class="line">Leave comment box <kbd>Esc</kbd></div>
+  <div class="line">Toggle differences only <kbd>D</kbd></div>
+  <p>Shortcuts pause while you type. Manual cleanup keeps any saved match decision.</p>
+</dialog>

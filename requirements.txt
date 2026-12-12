@@ -1,0 +1,7 @@
+streamlit==1.68.0
+pandas==2.3.3
+duckdb==1.5.6
+fsspec==2026.9.0
+pyarrow==26.0.1
+RapidFuzz==3.14.7
+pytest==9.2.0

@@ -1,0 +1,144 @@
+// Fixed SVG paths only. All file and reviewer content is inserted as text nodes.
+const icons = {
+  file: 'M14 2H5v20h14V7z M14 2v6h5 M9 12h6m-6 4h6',
+  upload: 'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
+  download: 'M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5',
+  left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6',
+  skip: 'M5 5v14l11-7zM19 5v14',
+  undo: 'M4 4v7h7M4 11a8 8 0 1 1 2 7',
+  person: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2c0-6 16-6 16 0v2',
+  check: 'M5 12l5 5L20 6', cross: 'M6 6l12 12M18 6 6 18',
+  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+  tool: 'M21 6l-4 4-3-3 4-4a6 6 0 0 0-8 7L3 17a2.8 2.8 0 0 0 4 4l7-7a6 6 0 0 0 7-8z',
+  eye: 'M2 12Q12-4 22 12Q12 28 2 12 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  keyboard: 'M2 5h20v14H2z M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
+  forward: 'M3 12h16m-5-5 5 5-5 5',
+  different: 'M5 9h14M5 15h14M16 4 8 20', empty: 'M5 12h14',
+  missing: 'M12 5v8m0 5v.2'
+};
+
+function draw(node, name) {
+  node.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + icons[name] + '"/></svg>';
+}
+
+function renderValue(cell, text, edits, offset) {
+  if (text === null) {
+    cell.className = 'blank';
+    cell.textContent = '—';
+    cell.setAttribute('aria-label', 'Missing');
+    return;
+  }
+  const chars = Array.from(text);
+  let cursor = 0;
+  for (const edit of edits) {
+    const start = edit[offset], end = edit[offset + 1];
+    cell.append(chars.slice(cursor, start).join(''));
+    const mark = document.createElement('mark');
+    mark.textContent = chars.slice(start, end).join('');
+    cell.append(mark);
+    cursor = end;
+  }
+  cell.append(chars.slice(cursor).join(''));
+}
+
+function renderTable(body, fields, onlyChanges) {
+  const labels = {exact:'Exact', different:'Different', missing:'One missing', empty:'Both missing'};
+  body.replaceChildren();
+  for (const field of fields) {
+    if (onlyChanges && ['exact', 'empty'].includes(field.status)) continue;
+    const row = body.insertRow();
+    row.className = field.status;
+    const heading = document.createElement('th');
+    heading.scope = 'row';
+    const label = document.createElement('div');
+    label.className = 'line';
+    label.textContent = field.label;
+    const icon = document.createElement('i');
+    draw(icon, field.status === 'exact' ? 'check' : field.status);
+    icon.title = labels[field.status];
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', icon.title);
+    label.append(icon);
+    heading.append(label);
+    row.append(heading);
+    renderValue(row.insertCell(), field.left, field.edits, 0);
+    renderValue(row.insertCell(), field.right, field.edits, 2);
+  }
+}
+
+export default function({parentElement: root, data: d, setTriggerValue}) {
+  const get = selector => root.querySelector(selector);
+  const set = (selector, text) => { get(selector).textContent = text; };
+  const button = action => get('[data-action="' + action + '"]');
+  root.querySelectorAll('[data-icon]').forEach(node => draw(node, node.dataset.icon));
+  set('#filename', d.name);
+  set('#number', d.number.toLocaleString());
+  set('#total', d.total.toLocaleString());
+  set('#status', d.status);
+  get('#status').classList.toggle('saved', d.status !== 'Unreviewed');
+  const done = d.count === d.total;
+  const pct = Math.floor(1000 * d.count / d.total) / 10;
+  set('#percent', d.count && !pct ? '<0.1%' : pct + '%');
+  get('#bar').max = d.total;
+  get('#bar').value = d.count;
+  set('#reviewed', d.count.toLocaleString() + ' reviewed');
+  set('#remaining', (d.total - d.count).toLocaleString() + ' remaining');
+  set('#notice', (done ? 'Review complete. ' : '') + d.notice);
+  button('undo').disabled = button('export').disabled = !d.count;
+  button('previous').disabled = d.number === 1;
+  button('next').disabled = d.number === d.total;
+  button('skip').disabled = done || d.total === 1;
+  const filter = get('#filter'), comment = get('#comment'), also = get('#also');
+  comment.value = d.comment;
+  also.checked = d.cleanup;
+  filter.checked = d.onlyChanges;
+  filter.onchange = () => {
+    renderTable(get('tbody'), d.fields, filter.checked);
+    get('#nothing').hidden = !!get('tbody').rows.length;
+  };
+  filter.onchange();
+
+  const score = get('#score');
+  score.hidden = true;
+  get('#reveal').disabled = d.probability === null;
+  set('#reveal span', d.probability === null ? 'Unavailable' : 'Show');
+  get('#reveal').onclick = () => {
+    score.hidden = !score.hidden;
+    set('#reveal span', score.hidden ? 'Show' : 'Hide');
+    set('#score', score.hidden ? '' : d.probability);
+  };
+  const dialog = get('dialog');
+  get('#shortcuts').onclick = () => dialog.showModal();
+  get('#close').onclick = () => dialog.close();
+  let pending = false;
+  root.querySelectorAll('[data-action]').forEach(node => {
+    node.onclick = () => {
+      if (pending) return;
+      pending = true;
+      setTriggerValue('action', {
+        action: node.dataset.action, key: d.key, version: d.version,
+        comment: comment.value, cleanup: also.checked, onlyChanges: filter.checked
+      });
+    };
+  });
+  const shortcuts = {
+    '1':'match', '2':'non_match', '3':'needs_review', '4':'cleanup',
+    arrowleft:'previous', arrowright:'next', s:'skip', u:'undo'
+  };
+  function keydown(e) {
+    if (dialog.open || document.querySelector('[role="dialog"]') || e.repeat ||
+        e.ctrlKey || e.metaKey || e.altKey || e.isComposing || pending) return;
+    const target = e.composedPath()[0];
+    if (target === comment && e.key === 'Escape') comment.blur();
+    if (target.isContentEditable || target.matches?.('textarea,select,input:not([type=checkbox])')) return;
+    const key = e.key.toLowerCase();
+    if (Object.hasOwn(shortcuts, key)) button(shortcuts[key]).click();
+    else if (key === 'c') comment.focus();
+    else if (key === 'd') filter.click();
+    else if (key === '?') dialog.showModal();
+    else return;
+    e.preventDefault();
+  }
+  document.addEventListener('keydown', keydown);
+  return () => document.removeEventListener('keydown', keydown);
+}

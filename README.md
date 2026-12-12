@@ -1,0 +1,89 @@
+# Pairwise · Splink clerical review
+
+A local Streamlit workstation for reviewing candidate record pairs, one pair at a time. Phase 1 is for one reviewer and one active browser tab. The built-in queue contains 120 invented pairs and requires no Splink installation or voter data.
+
+![Synthetic demonstration queue](docs/preview.png)
+
+## Run
+
+Start in the `clerical_review` directory. Use Python 3.11 or later. The prototype was tested with Python 3.13.2. On macOS or Linux, use the following commands for a new environment. Change the Python executable to match your installation.
+
+```sh
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+For the existing development environment, run `.venv/bin/python -m streamlit run app.py`. On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. Open the local URL printed by Streamlit, normally [127.0.0.1:8501](http://127.0.0.1:8501). The configuration in this folder binds the server to loopback. Stop it with Ctrl+C.
+
+## Load predictions
+
+Select **Import** and choose a UTF-8 CSV with a header or a Parquet file, then select **Open queue**. Choose **Load synthetic demo** to return to the example. Each row is one pair. A minimal synthetic example follows.
+
+```csv
+unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
+00017,00021,MacKenzie,Mackenzie,12,,0.81
+00032,00044,Patel,Patel,,,0.56
+```
+
+- Use exact lowercase suffixes `_l` for Record A and `_r` for Record B. Complete pairs appear in the order their first column occurs. Names must be unique ignoring case. Unpaired fields are ignored except for the optional `match_probability`. **Show** reveals it only for the current pair.
+- CSV uses commas and standard double quoting. Empty cells, Parquet nulls and NaN are missing. Spaces and literal strings such as `NA`, `NULL` and `None` remain values. Store identifiers as strings to retain leading zeroes. Parquet cannot recover formatting already lost when a value was stored numerically.
+- Use flat scalar columns. The app compares the displayed text exactly, with no case folding, trimming or substitutions. Green means equal, yellow means different, red means one missing and grey means both missing. The row symbols provide a second cue. Gold marks show changed characters, and a vertical tick identifies an insertion or deletion on the shorter side. **Differences only** hides agreements and double blanks.
+- File uploads are limited to 100 MB. Use smaller batches for wide or heavily compressed files. Input and selected columns are processed in memory. Use trusted synthetic files for this prototype.
+
+## Review and correct decisions
+
+Enter an optional comment **before** making a decision. Each of the four actions saves immediately and moves to the next unreviewed pair, wrapping to include skipped rows. All four count toward progress. On completion, the current pair stays open for inspection or revisions.
+
+| Key | Action | Saved result |
+| --- | --- | --- |
+| 1 | Match | `match` |
+| 2 | Non-match | `non_match` |
+| 3 | Needs review | `needs_review` |
+| 4 | Manual cleanup | Set cleanup, retaining any previous determination or leaving it blank |
+
+Use **Also flag decision for cleanup** with 1, 2 or 3 to record both in one step. To clear the flag on a saved pair, uncheck it and save a determination. A cleanup-only decision is never interpreted as a non-match.
+
+| Key | Navigation and editing |
+| --- | --- |
+| ← / → | Previous / next in original file order, including saved rows |
+| S | Skip without saving and jump to the next unreviewed row |
+| U | Undo the latest active save in this file and return to that pair, including across restarts |
+| C / Esc | Focus / leave comments. Decision shortcuts pause while typing |
+| D | Toggle differences only |
+| ? | Open the keyboard reference |
+
+Changing a saved decision creates a revision. Undo restores the prior revision, including its comment and flag. Unsaved drafts survive navigation within the current queue only. Switching files, refreshing or ending the session can discard drafts.
+
+## Persistence and export
+
+SQLite defaults to `local/decisions.sqlite3`. Set `REVIEW_DB` to a different writable database path before launch to use another workspace. Each original file's SHA-256 digest and one-based row number identify a pair in the export. Identical rows at different positions remain distinct. The app does not persist an uploaded prediction file in SQLite. After a refresh or restart, reopen the **same file bytes** to resume at the first unreviewed row. Renaming the file is fine. Re-exporting or reordering it can create a different queue.
+
+Choose **Export CSV** → **Download CSV** after a save. The UTF-8 CSV contains the latest active revision for each reviewed row in input order. It includes the digest, pair number, available paired `source_dataset`, `unique_id` and `id` values, `determination`, independent `cleanup` (0 or 1), comment and UTC review timestamp. For model evaluation use only explicit match and non-match labels. Identifiers and comments are unmodified. Import them as text in spreadsheet software to avoid formula evaluation or numeric conversion.
+
+## Tests
+
+From this directory with the environment active, run the Python regression suite.
+
+```sh
+python -m pytest -q
+```
+
+The optional browser smoke test uses a fresh development database. It saves and undoes synthetic decisions, so run it only against a dedicated test instance. The following example uses two terminals on macOS or Linux.
+
+```sh
+# Terminal 1
+REVIEW_DB="$(mktemp -d)/test.sqlite3" python -m streamlit run app.py --server.port 8537
+
+# Terminal 2, in the same activated environment
+python -m pip install playwright
+python -m playwright install chromium
+python tests/browser_smoke.py 8537
+```
+
+## Architecture and deployment limits
+
+See [the development plan](PLAN.md) for the structure and roadmap. Streamlit owns the session and native import and download dialogs. A small Streamlit v2 component renders the table and handles shortcuts without a JavaScript build step. Python owns comparisons, decision rules and persistence. The repository protocol separates SQLite from a future Oracle implementation.
+
+The database stores unencrypted comments and revision history, including undone decisions. Protect the database directory, backups and exports. The prototype has no reviewer identity, authentication, assignment, record locking or supervisor controls. Tabs sharing a database can overwrite or undo one another's work. Before deployment with sensitive records, add access control, transport and storage protection, concurrency controls, retention rules and an attributable audit trail. Validate those controls with synthetic data first.
