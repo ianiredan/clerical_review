@@ -43,7 +43,7 @@ def test_profile_keeps_keys_first_and_remaining_fields_in_input_order(tmp_path):
     key, date, name = rows[:3]
     assert key["status"] == "identifier" and not key["edits"] and "hint" not in key
     assert date["hint"] == "Possible day/month swap"
-    assert name["hint"] == "Possible name variant"
+    assert name["hint"] == "Known alias"
     assert (name["left"], name["right"]) == ("Gabriel", "GABE")
     assert all(row["status"] == "different" and row["edits"] for row in (date, name))
     assert queue.row(0) == record

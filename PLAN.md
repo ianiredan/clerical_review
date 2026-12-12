@@ -16,7 +16,8 @@ clerical_review/
     comparison.py        default labels, exact agreement and character edits
     fields.py            field settings and ordered presentation
     aliases.py           linked CSV loading and alias group index
-    rules.py             optional alias and date checks for differing values
+    rules.py             configurable name, alias, formatting and date checks
+    ordinals.py          English street ordinal recognition
     store.py             SQLite schema, transactions, progress, undo and export
     workflow.py          queue navigation and decision rules
     ui.py                view model and Streamlit integration

@@ -75,34 +75,62 @@ The first row in each cluster becomes its anchor. Each additional row creates on
 
 ## Configure fields and review hints
 
-Edit [fields.toml](fields.toml) beside `app.py`. The active `order` setting controls the display order. The optional hint examples are commented out. Settings load at the start of each browser session and apply to all queues in that session. To pick up changes, save any decisions, refresh the page and reopen the prediction file. Invalid settings produce a warning and the default view.
+**Try the hints** with [review-hints.csv](examples/review-hints.csv). Import it as a cluster table. The first pair shows **Known nickname** for Robert and Bob, **Equivalent ordinal** for West Twenty-first and West 21st, and **Known alias** for Westhaven and West Haven. Open cluster A to see the same checks across three records.
 
-Use the original field name without `_l` or `_r`. For example, the following settings work with `surname_l`, `first_name_l`, `dob_l` and the corresponding right-hand columns.
+Hints appear below the field label or a cluster member's value. An exact disagreement stays yellow with the original character highlights, including under **Differences only**. Hints never change the source, match scores, decisions, cleanup flags or exports. Identifiers and missing or identical values receive no hints. A known relationship between values does not establish that the two records refer to the same person.
+
+Edit [fields.toml](fields.toml) beside `app.py`. Use the field name without `_l` or `_r`. The app reads settings once per session. After saving changes, refresh the page and reopen the prediction file. Save any pending decision first. Invalid configuration produces a warning and the default view.
+
+### Enabled in the supplied configuration
+
+| Fields | Rules | Meaning |
+| --- | --- | --- |
+| `first_name`, `middle_name` | `detect_nicknames = true`, `alias_file` | The offline `nicknames` package supplies direct English name–nickname links in either direction. A listed nickname takes priority over an alias hint. |
+| `street_name`, `std_street_name` | `normalize_ordinals = true` | Compare English ordinals from 1 to 999, including hyphenated compounds, correctly suffixed numbers and plain numbers. The rest of the street text must agree ignoring case. East Third and West 3rd do not qualify. |
+| `city`, `municipality` | `alias_file` | Check membership in the configured city groups. |
+| `street_type` | `abbreviation_file` | Display **Equivalent abbreviation** for listed forms such as Avenue and Ave. |
+
+The included CSVs are starter examples. Review the mappings against your local conventions before relying on them. To extend nicknames, set `nickname_file` to a CSV of direct pairs. Set `detect_nicknames = false` to use only your own nickname list. The built-in dictionary uses no network requests.
+
+### Optional rules
+
+The additional checks below are off by default. Enable them only on suitable fields. This example shows how to combine settings in a profile. Edit existing field tables in place to avoid duplicate TOML sections.
 
 ```toml
 order = ["surname", "first_name", "dob"]
 
 [fields.first_name]
 label = "Given name"
+detect_nicknames = true
 alias_file = "aliases/names.example.csv"
-
-[fields.city]
-alias_file = "aliases/cities.example.csv"
+detect_initials = true
+detect_phonetic_similarity = true
 
 [fields.dob]
 label = "Birth date"
 date_format = "%Y-%m-%d"
+detect_digit_transposition = true
+detect_year_difference = true
+
+[fields.surname]
+detect_spelling_variants = true
+ignore_punctuation = true
+
+[fields.postal_code]
+ignore_spacing = true
 ```
 
-- `order` belongs above the field tables. Record keys stay first and unformatted. Unlisted fields follow in file order. Names absent from a file are ignored.
-- `label` changes the display name only. Each `aliases` group lists known variants for that field. The hint checks group membership case-insensitively, preserving punctuation and spaces. Case differences alone do not produce a variant hint.
-- `date_format` enables a day/month swap hint for two valid, distinct dates in the same year. Choose one explicit format per field from `%Y-%m-%d`, `%Y%m%d`, `%d/%m/%Y`, `%m/%d/%Y`, `%d-%m-%Y` or `%m-%d-%Y`. Invalid or missing dates get no hint.
+- `order` belongs above the field tables. Keys stay first and unformatted. Unlisted fields retain file order. Unknown field names are ignored. `label` changes the display name only.
+- `detect_initials` checks a single letter, optionally followed by a period, against a longer name. `detect_phonetic_similarity` compares nonempty Metaphone codes for alphabetic strings of at least three characters. `detect_spelling_variants` flags one edit between alphabetic names of at least five letters starting with the same letter. These are suggestions for review.
+- `ignore_spacing` and `ignore_punctuation` check independently whether removing whitespace or punctuation alone explains the difference.
+- `date_format` enables a day/month swap hint for two valid dates in the same year. Choose one explicit format per field from `%Y-%m-%d`, `%Y%m%d`, `%d/%m/%Y`, `%m/%d/%Y`, `%d-%m-%Y` or `%m-%d-%Y`. With a date format, `detect_year_difference` flags a one-year difference with the same month and day. Invalid dates receive no date hints.
+- `detect_digit_transposition` checks for one adjacent digit swap, including year digits in configured dates. It also works on unformatted text, such as a comparison field containing an identification number. Selected record keys always bypass this check.
 
-Hints appear under the field label. The original values, disagreement colors and character highlights remain visible, including under **Differences only**. These settings have no effect on the source data, scores, decisions, queue identity or export. To add a new hint type, register a factory in `review/rules.py`. The factory validates the field setting and returns a function that accepts two source strings and returns a short hint or `None`.
+To add another rule, register a two-string function in `SWITCHES` in [review/rules.py](review/rules.py). Return a short message or `None`. Use `RULES` for a factory that validates and compiles a structured setting, or `FILE_RULES` for another CSV group lookup. Both pair and cluster views call the same checks.
 
 ### Link larger alias lists
 
-Give each field an `alias_file` in [fields.toml](fields.toml). Uncomment the field table and its setting to try the [name example](aliases/names.example.csv) or [city example](aliases/cities.example.csv). Use the field name in your data, such as `city` or `municipality`. Two fields can point to the same file.
+The [name](aliases/names.example.csv), [city](aliases/cities.example.csv) and [street type](aliases/street-types.example.csv) lists use the same CSV format. Change the paths in [fields.toml](fields.toml) to use your own lists. Use the field name in your data, such as `city` or `municipality`. Two fields can point to the same file.
 
 Use a UTF-8 CSV with a header and one alias per row. Either column can come first.
 
@@ -113,7 +141,7 @@ Robert,Bob
 Roberta,Bobby
 ```
 
-Here, Robert, Bob and Rob all belong to the same group. A spelling can occur in multiple groups without merging them. Comparisons ignore case for alias lookup and retain whitespace and punctuation. A **Possible alias** hint leaves the source values and exact comparison unchanged. Small inline lists such as `aliases = [["Robert", "Rob", "Bob"]]` still work.
+Here, Robert, Bob and Rob all belong to the same group. A spelling can occur in multiple groups without merging them. Comparisons ignore case for alias lookup and retain whitespace and punctuation. The **Known alias** hint uses group membership. A **Known nickname** from a nickname file requires a direct canonical-to-variant link. Small inline lists such as `aliases = [["Robert", "Rob", "Bob"]]` still work.
 
 - Use a path relative to `fields.toml`, an absolute path, a local `file://` URL or a direct HTTPS link such as `alias_file = "https://intranet.example.org/review/cities.csv"`. The server must be able to read the CSV directly. Use trusted links and keep credentials out of the configuration.
 - A browser session loads and indexes each configured link once. Only the alias file is requested. Pair values are never sent to the file server. Refresh the app to pick up file changes. If a file is unavailable or malformed, a warning names the affected field and the other settings stay in effect.

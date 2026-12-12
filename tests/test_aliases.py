@@ -30,7 +30,7 @@ def test_separate_files_are_field_specific_and_preserve_raw_differences(tmp_path
     queue = load_queue("data.csv", raw)
     first, city = display_fields(queue, queue.row(0), settings)
     for row in (first, city):
-        assert row["hint"] == "Possible alias"
+        assert row["hint"] == "Known alias"
         assert row["status"] == "different" and row["edits"]
     assert (first["left"], first["right"]) == ("Gabriel", "GABE")
     assert all("hint" not in row for row in display_fields(queue, queue.row(1), settings))
@@ -116,4 +116,4 @@ def test_inline_and_file_groups_combine_without_duplicate_hints(tmp_path):
     queue = load_queue("pairs.csv", raw)
     for position in range(len(queue)):
         row, = display_fields(queue, queue.row(position), settings)
-        assert row["hint"] == "Possible name variant"
+        assert row["hint"] == "Known alias"

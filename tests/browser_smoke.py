@@ -226,6 +226,32 @@ def smoke(page, port, screenshot):
     expect(grid).to_be_hidden()
     expect(pair).to_have_text("1")
 
+    page.locator('[data-action="import"]').click()
+    page.locator('input[type="file"]').set_input_files({
+        "name": "hints.csv", "mimeType": "text/csv",
+        "buffer": (b"cluster_id,id,first_name,street_name,city\n"
+                   b"A,001,Robert,West Twenty-first,Westhaven\n"
+                   b"A,002,Bob,West 21st,West Haven\n"
+                   b"A,003,William,East 21st,Alder Bay\n"),
+    })
+    page.get_by_text("Open queue", exact=True).click()
+    expect(page.locator("#filename")).to_have_text("hints.csv")
+    expect(page.locator(".field-hint")).to_have_text(
+        ["Known nickname", "Equivalent ordinal", "Known alias"])
+    expect(page.locator("tbody tr.different")).to_have_count(3)
+    expect(page.locator("tbody mark").first).to_be_visible()
+    page.locator("#filter").check()
+    expect(page.locator(".field-hint")).to_have_count(3)
+    expect(page.locator("#reviewed")).to_have_text("0 reviewed")
+    page.get_by_text("View cluster A", exact=True).click()
+    expect(grid.locator("td.different small")).to_have_text(
+        ["Known nickname", "Equivalent ordinal", "Known alias"])
+    page.keyboard.press("Escape")
+    expect(grid).to_be_hidden()
+    page.locator('[data-action="next"]').click()
+    expect(pair).to_have_text("2")
+    expect(page.locator(".field-hint")).to_have_count(0)
+
 
 if __name__ == "__main__":
     with sync_playwright() as engine:

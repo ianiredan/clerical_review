@@ -7,7 +7,7 @@ import tomllib
 from .aliases import AliasIndex, load_aliases
 from .comparison import Comparison, compare, field_label, source_text
 from .ingest import Queue
-from .rules import RULES, Hint, alias_hint
+from .rules import FILE_RULES, Hint, alias_hint, compile_rules, hint_text
 
 
 @dataclass(frozen=True)
@@ -47,23 +47,21 @@ def load_profile(path: Path) -> FieldProfile:
     for name, settings in fields.items():
         if not isinstance(settings, dict):
             raise ValueError(f"Expected a table for fields.{name}")
-        unknown = settings.keys() - {"label", "alias_file", *RULES}
-        if unknown:
-            raise ValueError(f"Unknown settings for {name}: {', '.join(sorted(unknown))}")
         if "label" in settings:
             label = settings["label"]
             if not isinstance(label, str) or not label.strip():
                 raise ValueError(f"Expected a nonempty label for {name}")
             labels[name] = label
         try:
-            rules[name] = tuple(factory(settings[key]) for key, factory in RULES.items()
-                                if key in settings)
+            checks = compile_rules(settings)
         except ValueError as error:
             raise ValueError(f"{name}: {error}") from error
-        if "alias_file" in settings:
-            link = settings["alias_file"]
+        for option, message in FILE_RULES.items():
+            if option not in settings:
+                continue
+            link = settings[option]
             if not isinstance(link, str) or not link.strip():
-                raise ValueError(f"{name}: alias_file must be a path or link")
+                raise ValueError(f"{name}: {option} must be a path or link")
             if link not in files:
                 try:
                     files[link] = load_aliases(link, path.parent)
@@ -71,10 +69,10 @@ def load_profile(path: Path) -> FieldProfile:
                     files[link] = str(error)
             index = files[link]
             if isinstance(index, str):
-                warnings.append(f"Alias file skipped for {name}. {index}")
+                warnings.append(f"Skipped {option} for {name}. {index}")
             else:
-                message = "Possible name variant" if "aliases" in settings else "Possible alias"
-                rules[name] += (alias_hint(index, message),)
+                checks.append(alias_hint(index, message))
+        rules[name] = tuple(checks)
     return FieldProfile(tuple(order), labels, rules, tuple(warnings))
 
 
@@ -114,8 +112,7 @@ def compare_field(field: Field, left, right, profile: FieldProfile) -> dict:
     row = asdict(result)
     row["label"] = field.label
     if result.status == "different":
-        hints = (check(result.left, result.right) for check in profile.rules.get(field.name, ()))
-        message = " · ".join(dict.fromkeys(filter(None, hints)))
+        message = hint_text(profile.rules.get(field.name, ()), result.left, result.right)
         if message:
             row["hint"] = message
     return row

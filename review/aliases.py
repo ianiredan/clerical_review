@@ -17,6 +17,11 @@ class AliasIndex:
     def add(self, group: str, value: str):
         self.groups.setdefault(value.casefold(), set()).add(group)
 
+    def directly_linked(self, left: str, right: str) -> bool:
+        """Check a CSV canonical/variant pair without linking two sibling variants."""
+        a, b = left.casefold(), right.casefold()
+        return a != b and (a in self.groups.get(b, ()) or b in self.groups.get(a, ()))
+
     def matches(self, left: str, right: str) -> bool:
         a, b = left.casefold(), right.casefold()
         return a != b and a in self.groups and not self.groups[a].isdisjoint(self.groups.get(b, ()))
