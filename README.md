@@ -1,6 +1,6 @@
 # Pairwise · Splink clerical review
 
-A local Streamlit workstation for reviewing candidate pairs and comparing records within clusters. Phase 1 is for one reviewer and one active browser tab. The built-in queue contains 120 invented pairs and requires no Splink installation or real data.
+A local Streamlit workstation for reviewing candidate pairs and comparing records within clusters. Use it solo or enable team review with named reviewer and supervisor accounts. The built-in queue contains 120 invented pairs and requires no Splink installation or real data.
 
 ![Synthetic demonstration queue](docs/preview.png)
 
@@ -16,6 +16,33 @@ python -m streamlit run app.py
 ```
 
 For the existing development environment, run `.venv/bin/python -m streamlit run app.py`. On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. Open the local URL printed by Streamlit, normally [127.0.0.1:8501](http://127.0.0.1:8501). The configuration in this folder binds the server to loopback. Stop it with Ctrl+C.
+
+## Team review
+
+Existing workspaces stay in solo mode until the first supervisor is created. To upgrade, stop all instances of the old app and back up the SQLite database first. Startup adds tables and an actor column, leaving existing decisions and undo history in place under `local`. Earlier decisions have no retroactive audit events. Never run an old version against a team database.
+
+From the application directory, use the same Python environment and `REVIEW_DB` for the account commands and the server. For an isolated trial, set `export REVIEW_DB="$(mktemp -d)/trial.sqlite3"` in this shell first. Otherwise the default database is `local/decisions.sqlite3`.
+
+```sh
+python -m review.accounts supervisor lead
+python -m review.accounts reviewer alex
+python -m review.accounts reviewer blair
+python -m streamlit run app.py
+```
+
+Each account command prompts for a new password twice. Use at least 12 characters and a separate password for each person. Usernames start with a lowercase letter, followed by lowercase letters, digits, dots, underscores or hyphens. Use up to 40 characters. The name `local` is reserved. The first supervisor enables sign-in for the whole database. Only the host operator can create accounts, and passwords are stored as salted PBKDF2 hashes. No default credentials are provided.
+
+Reviewers share a queue automatically. No supervisor action is needed to distribute work. For a local trial, sign in as different reviewers in two browser sessions. Each starts on a different available pair in the synthetic queue. For other queues, each participant imports the same file bytes. The same rules apply to pairs generated from cluster membership.
+
+1. **Take the next pair.** Opening a queue, saving a decision or choosing **Next available** (**N**) selects an unreviewed pair and takes an exclusive 15-minute database lock in one transaction. The search wraps and skips pairs locked by other sessions. If all remaining pairs are locked, use **Next available** again when work becomes free. **Work → Shared queue** also lists available pair numbers.
+2. **Review or revise.** Opening an available pair directly also locks it. **Refresh** rechecks the state and renews a held lock. Use **Edit review** to revise your own saved decisions. Other reviewers’ decisions are read-only. **Undo** checks your latest active save in the file and refuses if it was superseded, locked elsewhere or finalized.
+3. **Leave a pair.** Moving away, switching queues, **Release lock** and **Work → Sign out** release your lock. Skipped pairs immediately return to the shared queue. A closed or reloaded tab can leave a lock behind until expiry. A stale tab cannot save after expiry. Refresh and inspect the latest values before retrying.
+4. **Supervise.** **Work → Shared queue** shows each reviewer’s current review count and active locks. **Next referral** or **N** opens an outstanding **Needs review** pair. You can also jump to any reviewed pair. Choose **Supervisor decision**, select **Match** or **Non-match**, set the independent cleanup flag, and enter a reason. The final decision takes precedence and prevents reviewer edits. **Reopen decision** requires a reason, restores the reviewer’s decision and retains the earlier ruling in history.
+5. **Inspect history.** Open **Work → Pair … history** for dated events with the actor, affected decision and details. Lock acquisition and release, detected expiry, review saves, undo, supervisor decisions and reopening are recorded in the same SQLite transaction as the change. Expiry is logged on the next lock cleanup, with the actor who detected it and the former owner in the details.
+
+Progress covers the whole file. The available count includes the unreviewed pair locked in your current tab. The supervisor count covers unresolved referrals. All signed-in users with the same file can inspect its pairs, comments and history and export its decisions.
+
+When upgrading, stop all older servers first. Existing individual assignments no longer restrict access to unreviewed pairs. Prior assignment events remain in history. The CSV retains the `assignee` column for historical assignments, which can differ from the person who reviewed the pair. Use `reviewer` for the actual reviewer.
 
 ## Load predictions
 
@@ -164,8 +191,8 @@ Use **Also flag decision for cleanup** with 1, 2 or 3 to record both in one step
 | --- | --- |
 | ← / → | Previous / next in queue order, including saved rows |
 | G | **Go to pair** by its one-based number in the queue. Press Enter to jump or Esc to cancel |
-| N or S | **Next unreviewed** skips saved pairs and wraps at the end without saving the current pair |
-| U | Undo the latest active save in this file and return to that pair, including across restarts |
+| N or S | **Next unreviewed** in solo mode, **Next available** for reviewers or **Next referral** for supervisors |
+| U | Undo your latest active save in this file and return to that pair, including across restarts |
 | C / Esc | Focus / leave comments. Decision shortcuts pause while typing |
 | D | Toggle differences only |
 | ? | Open the keyboard reference |
@@ -176,7 +203,7 @@ Changing a saved decision creates a revision. Undo restores the prior revision, 
 
 SQLite defaults to `local/decisions.sqlite3`. Set `REVIEW_DB` to a different writable database path before launch to use another workspace. Each original file's SHA-256 digest and one-based queue number identify a pair in the export. For prediction files this is the original data row number. Cluster membership is reconstructed from the same file on import. Identical rows at different positions remain distinct. The app does not persist an uploaded prediction file in SQLite. After a refresh or restart, reopen the **same file bytes** to resume at the first unreviewed row. Renaming the file is fine. Re-exporting or reordering it can create a different queue.
 
-Choose **Export CSV** → **Download CSV** after a save. The UTF-8 CSV contains the latest active revision for each reviewed row in input order. It includes the digest, pair number, supplied cluster ID columns, paired `source_dataset` values when present, selected identifiers (with `_l` and `_r` added for generated pairs), `determination`, independent `cleanup` (0 or 1), comment and UTC review timestamp. For model evaluation use only explicit match and non-match labels. Identifiers and comments are unmodified. Import them as text in spreadsheet software to avoid formula evaluation or numeric conversion.
+Choose **Export CSV** → **Download CSV** after a save. The UTF-8 CSV contains the effective decision for each reviewed row in input order. It includes the digest, pair number, supplied cluster ID columns, paired `source_dataset` values when present, selected identifiers (with `_l` and `_r` added for generated pairs), `determination`, independent `cleanup` (0 or 1), comment and UTC review timestamp. When a final decision exists, `determination` and `cleanup` reflect that ruling. The original `comment` and `reviewed_at` remain paired with `reviewer`, `reviewer_determination` and `reviewer_cleanup`. Additional columns include `assignee`, `supervisor`, `supervisor_determination`, `supervisor_cleanup`, `supervisor_reason` and `supervisor_at`. Reopened rulings remain in history only. For model evaluation use only explicit match and non-match labels. Identifiers and comments are unmodified. Import them as text in spreadsheet software to avoid formula evaluation or numeric conversion.
 
 ## Tests
 
@@ -198,8 +225,12 @@ python -m playwright install chromium
 python tests/browser_smoke.py 8537
 ```
 
+For the optional team browser test, use another empty disposable database and the team setup above with synthetic accounts `lead`, `alex` and `blair`. Give all three the same temporary test password for this test only. Set `TEST_PASSWORD` to that value in the browser test terminal and run `python tests/browser_team.py 8501` with the server port. The test opens the shared queue with two reviewers and saves and reopens a supervisor decision.
+
 ## Architecture and deployment limits
 
 See [the development plan](PLAN.md) for the structure and roadmap. Streamlit owns the session and native import and download dialogs. A small Streamlit v2 component renders the table and handles shortcuts without a JavaScript build step. Python owns comparisons, decision rules and persistence. The repository protocol separates SQLite from a future Oracle implementation.
 
-The database stores unencrypted comments and revision history, including undone decisions. Protect the database directory, backups and exports. The prototype has no reviewer identity, authentication, assignment, record locking or supervisor controls. Tabs sharing a database can overwrite or undo one another's work. Before deployment with sensitive records, add access control, transport and storage protection, concurrency controls, retention rules and an attributable audit trail. Validate those controls with synthetic data first.
+Team mode uses short SQLite write transactions with database-backed leases keyed by file and pair. Solo mode assumes one user and checks the version shown before saving. SQLite triggers reject changing, deleting or replacing audit events. An operator with permission to alter the database schema or replace the file could bypass those protections. Use separately protected audit storage if you need guarantees against database administrators.
+
+Keep this prototype on a trusted host with synthetic data. The SQLite file contains unencrypted comments, decision history, audit details and credential hashes. Protect its directory, backups and exports. Before shared production deployment, plan for managed identity, account revocation, login throttling, transport and storage protection, dataset access controls, retention, backups and operational monitoring. Test the chosen database and concurrency limits under realistic load.

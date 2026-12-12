@@ -11,6 +11,7 @@
     <span class="subtitle">Clerical review</span>
     <span class="spacer"></span>
     <span class="dataset"><i data-icon="file"></i><span id="filename"></span></span>
+    <button data-action="work" title="Shared queue, audit history and account"><i data-icon="person"></i>Work</button>
     <button data-action="import"><i data-icon="upload"></i>Import</button>
     <button data-action="export"><i data-icon="download"></i>Export CSV</button>
   </div>
@@ -26,7 +27,7 @@
         <button data-action="previous" aria-label="Previous pair" title="Previous pair (←)"><i data-icon="left"></i><span>Previous</span></button>
         <button data-action="next" aria-label="Next pair" title="Next pair (→)"><span>Next</span><i data-icon="right"></i></button>
       </div>
-      <button data-action="skip" title="Skip to the next unreviewed pair (N or S)"><i data-icon="skip"></i>Next unreviewed</button>
+      <button data-action="skip" title="Skip to the next unreviewed pair (N or S)"><i data-icon="skip"></i><span>Next unreviewed</span></button>
       <button data-action="undo" title="Undo last decision (U)"><i data-icon="undo"></i>Undo</button>
     </div>
     <div class="progress">
@@ -55,6 +56,17 @@
     <aside>
       <section class="panel decision">
         <div class="line"><h2>Review decision</h2><button id="shortcuts" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><i data-icon="keyboard"></i></button></div>
+        <div id="work-state" hidden>
+          <div class="line"><strong id="account"></strong><button data-action="refresh">Refresh</button></div>
+          <div id="queue-state"></div>
+          <div id="lock"></div>
+          <div class="work-buttons">
+            <button data-action="edit">Edit review</button>
+            <button data-action="release">Release lock</button>
+            <button data-action="supervise">Supervisor decision</button>
+          </div>
+          <div id="outcome"></div>
+        </div>
         <div class="actions">
           <button data-action="match"><i data-icon="check"></i>Match<kbd>1</kbd></button>
           <button data-action="non_match"><i data-icon="cross"></i>Non-match<kbd>2</kbd></button>
@@ -86,7 +98,7 @@
   <div class="line">Needs review / Manual cleanup <span><kbd>3</kbd> <kbd>4</kbd></span></div>
   <div class="line">Previous / Next <span><kbd>←</kbd> <kbd>→</kbd></span></div>
   <div class="line">Go to pair <kbd>G</kbd></div>
-  <div class="line">Next unreviewed <span><kbd>N</kbd> or <kbd>S</kbd></span></div>
+  <div class="line"><span id="skip-shortcut">Next unreviewed</span> <span><kbd>N</kbd> or <kbd>S</kbd></span></div>
   <div class="line">Undo <kbd>U</kbd></div>
   <div class="line">Write a comment <kbd>C</kbd></div>
   <div class="line">Leave comment box <kbd>Esc</kbd></div>

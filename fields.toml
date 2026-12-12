@@ -5,8 +5,8 @@ order = ["first_name", "surname", "unit_number", "std_street_number", "std_stree
 detect_nicknames = true
 alias_file = "aliases/names.example.csv"
 # nickname_file = "local/aliases/extra-nicknames.csv"
-# detect_initials = true
-# detect_phonetic_similarity = true
+detect_initials = true
+detect_phonetic_similarity = true
 
 [fields.middle_name]
 detect_nicknames = true
@@ -14,7 +14,7 @@ alias_file = "aliases/names.example.csv"
 
 [fields.street_name]
 normalize_ordinals = true
-# ignore_punctuation = true
+ignore_punctuation = true
 
 [fields.std_street_name]
 normalize_ordinals = true

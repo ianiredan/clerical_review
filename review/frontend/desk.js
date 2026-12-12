@@ -99,12 +99,54 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   set('#reviewed', d.count.toLocaleString() + ' reviewed');
   set('#remaining', (d.total - d.count).toLocaleString() + ' remaining');
   set('#notice', (done ? 'Review complete. ' : '') + d.notice);
-  button('undo').disabled = button('export').disabled = !d.count;
+  button('undo').disabled = !d.canUndo;
+  button('export').disabled = !d.count;
   button('previous').disabled = d.number === 1;
   button('next').disabled = d.number === d.total;
   button('skip').disabled = done || (d.total - d.count === 1 && d.statusKey === 'unreviewed');
   get('#jump').disabled = d.total === 1;
+  const team = d.role !== 'solo', supervisor = d.role === 'supervisor';
+  get('#work-state').hidden = !team;
+  get('.actions').hidden = get('.also').hidden = supervisor;
+  get('.hint').hidden = get('.comment span').hidden = !d.editable;
+  button('undo').hidden = supervisor;
+  for (const name of ['match', 'non_match', 'needs_review', 'cleanup']) {
+    button(name).disabled = !d.editable;
+  }
+  if (team) {
+    const next = supervisor ? 'Next referral' : 'Next available';
+    set('[data-action=skip] span', next);
+    set('#skip-shortcut', next);
+    button('skip').title = next + ' (N or S)';
+    button('skip').disabled = false;
+    set('#account', d.actor + ' · ' + (supervisor ? 'Supervisor' : 'Reviewer'));
+    set('#queue-state', 'Shared queue' +
+        ' · ' + d.pending + (supervisor ? (d.pending === 1 ? ' referral' : ' referrals') : ' available'));
+    let lock = 'Read only';
+    if (d.owner) {
+      const until = new Date(d.expires * 1000).toLocaleTimeString();
+      const holder = d.owner === d.actor ? 'Locked in another tab' : 'Locked by ' + d.owner;
+      lock = (d.editable ? 'Locked here' : holder) + ' until ' + until;
+    } else if (d.supervisor) {
+      lock = 'Final decision by ' + d.supervisor + ' · ' + d.reason;
+    } else if (supervisor) {
+      lock = d.reviewer ? 'Ready for a supervisor decision' : 'Awaiting reviewer decision';
+    } else if (!d.reviewer || d.reviewer === d.actor) {
+      lock = 'Acquire a lock to edit';
+    }
+    set('#lock', lock);
+    button('release').hidden = !d.editable;
+    button('edit').hidden = supervisor || !!d.owner || !!d.supervisor ||
+      (!!d.reviewer && d.reviewer !== d.actor);
+    button('edit').textContent = d.reviewer ? 'Edit review' : 'Start review';
+    button('supervise').hidden = !supervisor;
+    button('supervise').disabled = !d.reviewer || !!d.owner;
+    button('supervise').textContent = d.supervisor ? 'Reopen decision' : 'Supervisor decision';
+    set('#outcome', d.reviewer ? d.reviewer + ' · ' + d.original +
+      (d.cleanup && d.original !== 'Manual cleanup' ? ' + cleanup' : '') : '');
+  }
   const filter = get('#filter'), comment = get('#comment'), also = get('#also');
+  comment.disabled = also.disabled = !d.editable;
   comment.value = d.comment;
   also.checked = d.cleanup;
   filter.checked = d.onlyChanges;

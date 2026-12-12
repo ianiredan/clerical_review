@@ -18,7 +18,10 @@ clerical_review/
     aliases.py           linked CSV loading and alias group index
     rules.py             configurable name, alias, formatting and date checks
     ordinals.py          English street ordinal recognition
-    store.py             SQLite schema, transactions, progress, undo and export
+    accounts.py          console account setup
+    database.py          SQLite schema, identity, transactions and audit events
+    store.py             shared queue, leases, review history and final decisions
+    work_ui.py           sign-in, workload, adjudication and history dialogs
     workflow.py          queue navigation and decision rules
     ui.py                view model and Streamlit integration
     frontend/            comparison table, controls, shortcuts and styling
@@ -41,6 +44,10 @@ clerical_review/
 
 Group explicit pair endpoints by supplied cluster IDs, resolving repeated records using source and selected keys. Support native member rows by generating stable first-member comparisons. Keep cluster inspection read-only and preserve existing pair decision identity. Test cross-cluster pairs, missing and conflicting keys, source collisions, native member order, navigation, export and undo.
 
+## Shared review
+
+Enable team mode with a supervisor account. Select the next available pair and acquire its expiring lock in one transaction. Each reviewer session can hold one lock. Check the reviewer, lock and final state on every write. Keep original and final decisions distinct and record audit events atomically. Test concurrent tabs, expiry, stale actions, migration, transaction rollback, undo and reopening.
+
 ## Later phases
 
-Extend the field settings and rule registry as new review heuristics are validated. Introduce authenticated reviewers, work assignments, database locks, immutable audit events, supervisor decisions and QA sampling before shared production use. Implement an Oracle repository behind the same workflow boundary. Use explicit match labels for evaluation and handle cleanup separately.
+Extend the field settings and rule registry as new review heuristics are validated. Add managed authentication, protected audit archiving and QA sampling before shared production use. Implement an Oracle repository behind the same workflow boundary. Use explicit match labels for evaluation and handle cleanup separately.

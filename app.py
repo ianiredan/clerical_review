@@ -1,18 +1,16 @@
 """Run with python -m streamlit run app.py from clerical_review/."""
-import os
-from pathlib import Path
 
 import streamlit as st
 
 from review.cluster_ui import show_cluster
+from review.database import database_path
 from review.demo import cluster_demo, demo_queue
 from review.fields import DEFAULT
 from review.ingest import CLUSTER_COLUMNS, ImportProblem, inspect_file, load_queue
 from review.store import SQLiteStore
 from review.ui import render
+from review.work_ui import require_login, show_work, supervisor_decision
 from review.workflow import Review
-
-DEFAULT_DB = Path(__file__).parent / "local" / "decisions.sqlite3"
 
 
 def open_queue(queue):
@@ -93,12 +91,18 @@ st.html("""<style>
 [data-testid="stMainBlockContainer"] {padding:0!important; max-width:none!important}
 </style>""")
 state = st.session_state
+if "store" not in state:
+    state.store = SQLiteStore(database_path())
+require_login(state.store)
 if "review" not in state:
-    state.store = SQLiteStore(Path(os.environ.get("REVIEW_DB", DEFAULT_DB)).expanduser())
     open_queue(demo_queue())
 render()
 modal = state.pop("modal", None)
-if modal == "import":
+if modal == "work":
+    show_work()
+elif modal == "supervise":
+    supervisor_decision()
+elif modal == "import":
     import_file()
 elif modal == "export":
     export_file()

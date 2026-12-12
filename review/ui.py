@@ -5,6 +5,7 @@ from sqlite3 import Error as DatabaseError
 import streamlit as st
 
 from .comparison import source_text
+from .database import WorkError
 from .fields import DEFAULT, FieldProfile, display_fields, load_profile
 from .workflow import LABELS, Review
 
@@ -30,10 +31,20 @@ def view(review: Review, drafts: dict, profile: FieldProfile = DEFAULT) -> dict:
         status = LABELS.get(status_key, "Manual cleanup")
         if decision.cleanup and decision.determination:
             status += " + cleanup"
-    comment, cleanup = drafts.get(review.position, (
-        decision.comment if decision else "", decision.cleanup if decision else False,
-    ))
+    pair = review.pair
+    original = pair.original
+    saved = (original.comment, original.cleanup) if original else ("", False)
+    draft = drafts.get(review.position)
+    comment, cleanup = draft[1:] if review.editable and draft and draft[0] == pair.revision else saved
+    if pair.final:
+        status = "Final · " + status
     return {
+        "role": review.store.role, "actor": review.store.actor,
+        "owner": pair.owner, "expires": pair.expires,
+        "canUndo": bool(review.undo_target), "editable": review.editable, "pending": len(review.pending),
+        "reviewer": pair.reviewer, "supervisor": pair.supervisor,
+        "original": LABELS.get(original.determination, "Manual cleanup") if original else "",
+        "reason": pair.final.comment if pair.final else "",
         "name": queue.name, "key": queue.key, "version": review.version,
         "clusters": review.membership.labels(review.position),
         "number": review.position + 1, "total": len(queue),
@@ -56,7 +67,8 @@ def on_action():
     action = event["action"]
     pos = review.position
     comment, cleanup = event["comment"], event["cleanup"]
-    state.drafts[pos] = (comment, cleanup)
+    if review.editable:
+        state.drafts[pos] = (review.pair.revision, comment, cleanup)
     state.only_changes = event["onlyChanges"]
     if action == "cluster":
         label = event.get("cluster")
@@ -65,12 +77,23 @@ def on_action():
             state.modal = "cluster"
         review.version += 1
         return
-    if action in ("import", "export"):
-        state.modal = action
-        review.version += 1
-        return
     try:
+        if action in ("import", "export", "work", "supervise"):
+            state.modal = action
+            if action in ("export", "supervise"):
+                review.refresh()
+            else:
+                review.version += 1
+            return
         review.act(action, comment, cleanup, pair_number=event.get("pairNumber"))
+    except WorkError as error:
+        review.notice = str(error)
+        try:
+            review.refresh()
+        except WorkError:
+            # The main sign-in check will discard a deauthorized session.
+            return
+        return
     except DatabaseError:
         review.version += 1
         review.notice = "Database error. Check storage and retry."

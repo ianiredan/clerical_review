@@ -60,7 +60,8 @@ def test_active_profile_hints_are_field_specific_and_advisory(profile):
     queue = load_queue("example.csv", raw)
     record = queue.row(0)
     fields = {f["label"]: f for f in display_fields(queue, record, profile)}
-    assert fields["First name"]["hint"] == fields["City"]["hint"] == "Known alias"
+    assert "Known alias" in fields["First name"]["hint"].split(" · ")
+    assert fields["City"]["hint"] == "Known alias"
     assert fields["Street type"]["hint"] == "Equivalent abbreviation"
     assert fields["Std street name"]["hint"] == "Equivalent ordinal"
     assert "hint" not in fields["Surname"]
