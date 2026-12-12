@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
+from .clusters import Membership
 from .comparison import source_text
 from .ingest import Queue
 from .store import Decision, Repository
@@ -14,12 +15,14 @@ LABELS = {"match": "Match", "non_match": "Non-match", "needs_review": "Needs rev
 class Review:
     queue: Queue
     store: Repository
+    membership: Membership = field(init=False)
     reviewed: set[int] = field(init=False)
     position: int = 0
     notice: str = ""
     version: int = 0
 
     def __post_init__(self):
+        self.membership = Membership(self.queue)
         self.reviewed = self.store.reviewed(self.queue.key)
         self._advance(-1)
 
@@ -78,7 +81,7 @@ class Review:
 
     def export_csv(self) -> bytes:
         rows = self.store.results(self.queue.key)
-        ids = self.queue.identifiers
+        ids = (*self.queue.cluster_columns, *self.queue.identifiers)
         columns = ["dataset_sha256", "pair_number", *ids, "determination", "cleanup",
                    "comment", "reviewed_at"]
         for row in rows:

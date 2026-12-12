@@ -11,6 +11,8 @@ clerical_review/
   review/
     demo.py              reproducible synthetic Splink-style pairs
     ingest.py            CSV and Parquet validation, source and pair identity
+    clusters.py          file-scoped membership and pair-to-member mapping
+    cluster_ui.py        reference comparison, paging and pair navigation
     comparison.py        default labels, exact agreement and character edits
     fields.py            field settings and ordered presentation
     aliases.py           linked CSV loading and alias group index
@@ -34,6 +36,10 @@ clerical_review/
 4. Build a dense Streamlit workstation with focused keyboard interaction, accessible comparison cues, comments, progress and opt-in model probability. Provide file import and CSV download.
 5. Run unit and integration tests. Exercise the rendered app with synthetic data, verify keyboard and mouse interaction, inspect layout, and document setup, data handling, limits and deployment considerations.
 
+## Multi-record review
+
+Group explicit pair endpoints by supplied cluster IDs, resolving repeated records using source and selected keys. Support native member rows by generating stable first-member comparisons. Keep cluster inspection read-only and preserve existing pair decision identity. Test cross-cluster pairs, missing and conflicting keys, source collisions, native member order, navigation, export and undo.
+
 ## Later phases
 
-Extend the field settings and rule registry as new review heuristics are validated. Extend pair identity to cluster membership for multi-record views. Introduce authenticated reviewers, work assignments, database locks, immutable audit events, supervisor decisions and QA sampling before shared production use. Implement an Oracle repository behind the same workflow boundary. Use explicit match labels for evaluation and handle cleanup separately.
+Extend the field settings and rule registry as new review heuristics are validated. Introduce authenticated reviewers, work assignments, database locks, immutable audit events, supervisor decisions and QA sampling before shared production use. Implement an Oracle repository behind the same workflow boundary. Use explicit match labels for evaluation and handle cleanup separately.

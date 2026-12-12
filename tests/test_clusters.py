@@ -1,0 +1,149 @@
+import csv
+from io import StringIO
+
+import pandas as pd
+import pytest
+
+from review.clusters import Membership
+from review.cluster_ui import matrix, pair_title
+from review.demo import cluster_demo, demo_queue
+from review.fields import DEFAULT, FieldProfile, display_fields
+from review.ingest import ImportProblem, inspect_file, load_queue
+from review.store import SQLiteStore
+from review.workflow import Review
+
+
+def export(review):
+    return list(csv.DictReader(StringIO(review.export_csv().decode("utf-8-sig"))))
+
+
+def test_plain_queues_keep_old_identity_and_export(tmp_path):
+    review = Review(demo_queue(), SQLiteStore(tmp_path / "reviews.db"))
+    assert review.membership.labels(0) == ()
+    review.act("match")
+    assert "cluster_id" not in export(review)[0]
+
+
+def test_prediction_groups_keep_duplicate_pair_numbers_and_decisions(tmp_path):
+    raw = (b"cluster_id,id_l,id_r,name_l,name_r,match_weight\n"
+           b"001,01,02,Alex,Alec,3.41\n"
+           b"002,01,04,Alex,Lee,1.11\n"
+           b"001,02,03,Alec,Alexis,4.29\n"
+           b"001,01,02,Alex,Alec,3.41\n"
+           b",03,05,Alexis,Rae,2.31\n")
+    queue = load_queue("pairs.csv", raw)
+    store = SQLiteStore(tmp_path / "reviews.db")
+    review = Review(queue, store)
+    assert review.membership.labels(0) == ("001",)
+    assert review.membership.labels(4) == ()
+    cluster = review.membership.cluster("001", DEFAULT)
+    assert cluster.pairs == {0: (0, 1), 2: (1, 2), 3: (0, 1)}
+    assert len(cluster.members) == 3
+    assert [field.label for field in cluster.fields] == ["ID", "Name"]
+    review.act("match", "First only")
+    review.act("go_to", pair_number=4)
+    assert review.decision is None
+    review.act("cleanup")
+    reopened = Review(load_queue("same.csv", raw), store)
+    assert reopened.reviewed == {0, 3}
+    assert [(r["pair_number"], r["cluster_id"]) for r in export(reopened)] == [
+        ("1", "001"), ("4", "001")]
+    reopened.act("undo")
+    assert reopened.reviewed == {0}
+    assert reopened.position == 3
+    assert "Reviewed" in pair_title(cluster, 0, reopened.reviewed)
+
+
+def test_cross_cluster_pair_does_not_merge_groups(tmp_path):
+    raw = (b"cluster_id_l,cluster_id_r,id_l,id_r\n"
+           b"01,02,1,2\n01,01,1,3\n,02,4,5\n")
+    queue = load_queue("cross.csv", raw)
+    assert queue.fields == ("id",)
+    assert "cluster_id_l" not in inspect_file("cross.csv", raw).options("l")
+    review = Review(queue, SQLiteStore(tmp_path / "reviews.db"))
+    assert review.membership.labels(0) == ("01", "02")
+    assert review.membership.labels(2) == ("02",)
+    left = review.membership.cluster("01", DEFAULT)
+    right = review.membership.cluster("02", DEFAULT)
+    assert left.pairs == {0: (0, None), 1: (0, 1)}
+    assert right.pairs == {0: (None, 0), 2: (None, 1)}
+    assert "Outside" in pair_title(left, 0, set())
+    review.act("non_match")
+    row, = export(review)
+    assert (row["cluster_id_l"], row["cluster_id_r"]) == ("01", "02")
+
+
+def test_record_identity_includes_source_key_and_conflicting_values():
+    raw = (b"cluster_id,source_dataset_l,source_dataset_r,id_l,id_r,name_l,name_r\n"
+           b"1,A,B,1,1,Alex,Alex\n1,A,B,1,1,Alex,Alexa\n1,A,B,,,Alex,Alex\n")
+    cluster = Membership(load_queue("records.csv", raw)).cluster("1", DEFAULT)
+    assert cluster.pairs == {0: (0, 1), 1: (0, 2), 2: (3, 4)}
+    assert cluster.incomplete_keys and cluster.conflicting_keys
+    assert cluster.members[0].source == "A" and cluster.members[1].source == "B"
+
+
+def test_unpaired_composite_keys_and_configured_labels():
+    data = (b"cluster_id,area_l,local_l,area_r,remote_r,x_l,x_r\n"
+            b"10,N,001,S,001,A,B\n10,N,001,S,002,A,C\n")
+    keys = ("area_l", "local_l", "area_r", "remote_r")
+    q = load_queue("custom.csv", data, keys)
+    profile = FieldProfile(order=("x",), labels={"x": "Value"})
+    cluster = Membership(q).cluster("10", profile)
+    assert [f.label for f in cluster.fields] == ["Area", "Local / Remote", "Value"]
+    assert cluster.members[1].values == ("S", "001", "B")
+    assert len(cluster.members) == 3
+
+
+@pytest.mark.parametrize("fmt", ["csv", "parquet"])
+def test_native_members_use_first_anchor_per_group_and_stable_order(fmt, tmp_path):
+    frame = pd.DataFrame({
+        "cluster_id": ["01", "02", "01", None, "02", "01", "03"],
+        "unique_id": ["001", "012", "003", "004", "015", "006", "007"],
+        "surname": list("ABCDEFG"), "match_probability": [0.8]*7,
+    })
+    raw = frame.to_csv(index=False).encode() if fmt == "csv" else frame.to_parquet(index=False)
+    queue = load_queue("clusters." + fmt, raw)
+    assert queue.member_file and len(queue) == 3
+    assert queue.fields == ("unique_id", "surname")
+    assert list(queue.rows["unique_id_l"]) == ["001", "012", "001"]
+    assert list(queue.rows["unique_id_r"]) == ["003", "015", "006"]
+    assert "match_probability" not in queue.rows
+    cluster = Membership(queue).cluster("01", DEFAULT)
+    assert cluster.pairs == {0: (0, 1), 2: (0, 2)}
+    review = Review(queue, SQLiteStore(tmp_path / "test.db"))
+    review.act("needs_review")
+    row, = export(review)
+    assert (row["cluster_id"], row["unique_id_l"], row["unique_id_r"]) == ("01", "001", "003")
+
+
+def test_native_duplicate_rows_without_keys_remain_distinct():
+    raw = b"cluster_id,name\nX,A\nX,A\nX,A\n"
+    queue = load_queue("cluster.csv", raw)
+    assert Membership(queue).cluster("X", DEFAULT).pairs == {0: (0, 1), 1: (0, 2)}
+
+
+def test_no_multi_record_cluster_rejected():
+    with pytest.raises(ImportProblem, match="two or more"):
+        load_queue("single.csv", b"cluster_id,name\nA,Sam\nB,Lee\n,Sam\n,Lee\n")
+
+
+def test_matrix_escapes_content_and_preserves_identifiers_and_original_values():
+    raw = b"cluster_id,id,name\nC,01,<script>\nC,02,<scripts>\nC,03,\n"
+    q = load_queue("test.csv", raw)
+    profile = FieldProfile(labels={"name":"<Name>"}, rules={"name":(lambda a,b: "<hint>",)})
+    cluster = Membership(q).cluster("C", profile)
+    html = matrix(cluster, profile, 0, [1, 2])
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    assert "&lt;Name&gt;" in html and "&lt;hint&gt;" in html
+    assert '<td class="identifier" title="Identifier">02</td>' in html
+    assert '<mark>s</mark>' in html and 'class="missing"' in html
+    assert "R1 · Reference" in html
+    assert "R3 · Reference" in matrix(cluster, profile, 2, [0, 1])
+
+
+def test_demo_cluster_has_no_score_or_cluster_comparison_fields():
+    queue = cluster_demo()
+    fields = list(display_fields(queue, queue.row(0)))
+    assert len(queue) == 5 and len(Membership(queue).positions) == 2
+    assert fields[0]["status"] == "identifier"
+    assert all(f["label"] != "Cluster id" for f in fields)

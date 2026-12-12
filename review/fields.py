@@ -78,34 +78,49 @@ def load_profile(path: Path) -> FieldProfile:
     return FieldProfile(tuple(order), labels, rules, tuple(warnings))
 
 
-def display_fields(queue: Queue, record: dict, profile: FieldProfile = DEFAULT):
-    """Render identifiers first, then configured comparisons, then remaining pairs."""
+@dataclass(frozen=True)
+class Field:
+    label: str
+    left: str | None
+    right: str | None
+    # A missing comparison name marks an unformatted identifier.
+    name: str | None = None
+
+
+def layout(queue: Queue, profile: FieldProfile = DEFAULT):
+    """Share the same key alignment, order and labels between pair and cluster views."""
     keys = dict.fromkeys(col[:-2] for col in queue.identifiers if col[:-2] != "source_dataset")
-    # Keep paired fields intact even if the reviewer selected just one side.
     for name in keys:
         if name in queue.fields:
-            yield asdict(Comparison(profile.label(name), "identifier", source_text(record[name + "_l"]),
-                                    source_text(record[name + "_r"]), []))
+            yield Field(profile.label(name), name + "_l", name + "_r")
 
-    # Different datasets can have unrelated key names or unequal numbers of key parts.
     unpaired = [col for col in queue.identifiers if col[:-2] not in queue.fields]
     left = [col for col in unpaired if col.endswith("_l")]
     right = [col for col in unpaired if col.endswith("_r")]
     for a, b in zip_longest(left, right):
         label = " / ".join(profile.label(col[:-2]) for col in (a, b) if col)
-        yield asdict(Comparison(label, "identifier", source_text(record.get(a)),
-                                source_text(record.get(b)), []))
+        yield Field(label, a, b)
 
     available = set(queue.fields) - keys.keys() - {"source_dataset"}
     for name in dict.fromkeys((*profile.order, *queue.fields)):
-        if name not in available:
-            continue
-        result = compare(name, record[name + "_l"], record[name + "_r"])
-        row = asdict(result)
-        row["label"] = profile.label(name)
-        if result.status == "different":
-            hints = (check(result.left, result.right) for check in profile.rules.get(name, ()))
-            message = " · ".join(dict.fromkeys(filter(None, hints)))
-            if message:
-                row["hint"] = message
-        yield row
+        if name in available:
+            yield Field(profile.label(name), name + "_l", name + "_r", name)
+
+
+def compare_field(field: Field, left, right, profile: FieldProfile) -> dict:
+    if field.name is None:
+        return asdict(Comparison(field.label, "identifier", source_text(left), source_text(right), []))
+    result = compare(field.name, left, right)
+    row = asdict(result)
+    row["label"] = field.label
+    if result.status == "different":
+        hints = (check(result.left, result.right) for check in profile.rules.get(field.name, ()))
+        message = " · ".join(dict.fromkeys(filter(None, hints)))
+        if message:
+            row["hint"] = message
+    return row
+
+
+def display_fields(queue: Queue, record: dict, profile: FieldProfile = DEFAULT):
+    for field in layout(queue, profile):
+        yield compare_field(field, record.get(field.left), record.get(field.right), profile)

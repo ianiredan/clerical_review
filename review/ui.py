@@ -33,6 +33,7 @@ def view(review: Review, drafts: dict, profile: FieldProfile = DEFAULT) -> dict:
     ))
     return {
         "name": queue.name, "key": queue.key, "version": review.version,
+        "clusters": review.membership.labels(review.position),
         "number": review.position + 1, "total": len(queue),
         "count": len(review.reviewed), "notice": review.notice,
         "status": status, "comment": comment, "cleanup": cleanup,
@@ -54,6 +55,13 @@ def on_action():
     comment, cleanup = event["comment"], event["cleanup"]
     state.drafts[pos] = (comment, cleanup)
     state.only_changes = event["onlyChanges"]
+    if action == "cluster":
+        label = event.get("cluster")
+        if label in review.membership.labels(pos):
+            state.cluster_label = label
+            state.modal = "cluster"
+        review.version += 1
+        return
     if action in ("import", "export"):
         state.modal = action
         review.version += 1

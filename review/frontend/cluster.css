@@ -1,0 +1,28 @@
+.cluster-grid {
+  max-height:52vh;overflow:auto;border:1px solid #dce2e9;border-radius:9px;
+  font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  color:#182738;font-variant-numeric:tabular-nums;
+}
+.cluster-grid table {width:100%;border-spacing:0;border-collapse:separate;text-align:left}
+.cluster-grid th,.cluster-grid td {
+  background:white;min-width:148px;max-width:300px;overflow-wrap:anywhere;
+  padding:8px 13px;border:0;border-right:1px solid #dce2e9;border-bottom:1px solid #dce2e9;
+}
+.cluster-grid td {white-space:pre-wrap}
+.cluster-grid small {display:block;font-size:12px;color:#52647a;margin-top:2px}
+.cluster-grid th {font-weight:600;font-size:13px}
+.cluster-grid th:first-child {position:sticky;left:0;z-index:1;width:172px;min-width:172px}
+.cluster-grid tr>:nth-child(2) {position:sticky;left:172px;z-index:1;box-shadow:2px 0 4px #18273810}
+.cluster-grid thead th {position:sticky;top:0;z-index:2;background:#f4f6f9}
+.cluster-grid thead th:first-child,.cluster-grid thead th:nth-child(2) {z-index:3}
+.cluster-grid thead th:nth-child(2) {color:#08746b}
+.cluster-grid td.exact {background:#edfaf3}
+.cluster-grid td.different {background:#fff7dc}
+.cluster-grid td.missing {background:#ffeded}
+.cluster-grid td.empty {background:#eff1f4}
+.cluster-grid mark {color:#593900;background:#ffda72;border-radius:2px;font-weight:650}
+.cluster-grid mark:empty {display:inline-block;border-left:2px solid #b17a12;height:.95em;vertical-align:-.1em}
+@media(max-width:720px) {
+  .cluster-grid tr>:nth-child(2) {left:auto}
+  .cluster-grid th:first-child {min-width:100px}
+}

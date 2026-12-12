@@ -4,8 +4,10 @@ from pathlib import Path
 
 import streamlit as st
 
-from review.demo import demo_queue
-from review.ingest import ImportProblem, inspect_file, load_queue
+from review.cluster_ui import show_cluster
+from review.demo import cluster_demo, demo_queue
+from review.fields import DEFAULT
+from review.ingest import CLUSTER_COLUMNS, ImportProblem, inspect_file, load_queue
 from review.store import SQLiteStore
 from review.ui import render
 from review.workflow import Review
@@ -22,8 +24,8 @@ def open_queue(queue):
 
 @st.dialog("Import predictions")
 def import_file():
-    st.write("Choose a UTF-8 CSV or Parquet file with paired fields such as "
-             "`surname_l` and `surname_r`. Reopen the same file to resume saved decisions.")
+    st.write("Upload CSV or Parquet prediction pairs, or a cluster table with "
+             "`cluster_id` and one row per record. Reopen identical files to resume.")
     file = st.file_uploader("Prediction file", type=["csv", "parquet"])
     if file is not None:
         raw = file.getvalue()
@@ -32,19 +34,35 @@ def import_file():
             st.markdown("**Record identifiers**")
             st.caption("Selected keys appear first without comparison highlighting and are "
                        "included in the CSV export. The two sides can use different column names.")
-            selected = []
-            for side, label in (("l", "Left (_l)"), ("r", "Right (_r)")):
-                options = schema.options(side)
-                selected.extend(st.multiselect(
-                    label, options, default=[col for col in schema.defaults if col in options],
-                    key=f"ids_{file.file_id}_{side}", placeholder="Select identifiers (optional)",
-                ))
+            if schema.member_file:
+                st.info("Cluster members detected. The first record in each cluster is paired "
+                        "with each additional member. Singletons and blank cluster IDs are skipped.")
+                keys = st.multiselect(
+                    "Record identifiers", [c[:-2] for c in schema.options("l")],
+                    default=[c[:-2] for c in schema.defaults if c.endswith("_l")],
+                    key=f"member_ids_{file.file_id}",
+                )
+                selected = [f"{key}_{side}" for key in keys for side in "lr"]
+            else:
+                selected = []
+                for side, label in (("l", "Left (_l)"), ("r", "Right (_r)")):
+                    options = schema.options(side)
+                    selected.extend(st.multiselect(
+                        label, options, default=[col for col in schema.defaults if col in options],
+                        key=f"ids_{file.file_id}_{side}", placeholder="Select identifiers (optional)",
+                    ))
+                if any(col in schema.header for col in CLUSTER_COLUMNS):
+                    st.caption("Cluster IDs detected. Select stable identifiers on both sides "
+                               "to group repeated appearances of the same record.")
             st.caption("Switching queues discards unsaved comment drafts.")
             if st.button("Open queue", type="primary"):
                 open_queue(load_queue(file.name, raw, tuple(selected)))
                 st.rerun()
         except ImportProblem as error:
             st.error(str(error))
+    if st.button("Load cluster demo"):
+        open_queue(cluster_demo())
+        st.rerun()
     if st.button("Load synthetic demo"):
         open_queue(demo_queue())
         st.rerun()
@@ -59,7 +77,9 @@ def export_file():
         st.text("Included identifiers · " + ", ".join(review.queue.identifiers))
     else:
         st.caption("No record identifiers selected. Use the pair number to link back to the file.")
-    st.caption("The original file order determines pair numbers. Import CSV cells as text "
+    if review.queue.cluster_columns:
+        st.text("Cluster columns · " + ", ".join(review.queue.cluster_columns))
+    st.caption("Pair numbers follow the review queue. Import CSV cells as text "
                "in spreadsheet software to preserve identifiers and avoid formula evaluation.")
     st.download_button("Download CSV", review.export_csv(),
                        file_name=f"decisions-{review.queue.key[:10]}.csv",
@@ -82,3 +102,6 @@ if modal == "import":
     import_file()
 elif modal == "export":
     export_file()
+elif modal == "cluster":
+    profile = state.get("field_profile", DEFAULT)
+    show_cluster(state.review.membership.cluster(state.cluster_label, profile), profile)

@@ -1,6 +1,6 @@
 # Pairwise · Splink clerical review
 
-A local Streamlit workstation for reviewing candidate record pairs, one pair at a time. Phase 1 is for one reviewer and one active browser tab. The built-in queue contains 120 invented pairs and requires no Splink installation or voter data.
+A local Streamlit workstation for reviewing candidate pairs and comparing records within clusters. Phase 1 is for one reviewer and one active browser tab. The built-in queue contains 120 invented pairs and requires no Splink installation or voter data.
 
 ![Synthetic demonstration queue](docs/preview.png)
 
@@ -19,7 +19,7 @@ For the existing development environment, run `.venv/bin/python -m streamlit run
 
 ## Load predictions
 
-Select **Import** and choose a UTF-8 CSV with a header or a Parquet file. Select any identifier columns for the left and right records, then choose **Open queue**. Choose **Load synthetic demo** to return to the example. Each row is one pair. A minimal synthetic example follows.
+Select **Import** and choose a UTF-8 CSV with a header or a Parquet file. Select any identifier columns for the left and right records, then choose **Open queue**. Choose **Load synthetic demo** to return to the example. In a prediction file, each row is one pair. A minimal synthetic example follows.
 
 ```csv
 unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
@@ -27,7 +27,7 @@ unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
 00032,00044,Patel,Patel,,,0.56
 ```
 
-- Use exact lowercase suffixes `_l` for Record A and `_r` for Record B. By default, complete pairs follow the order their first column occurs in the file. Names must be unique ignoring case. Unpaired fields are ignored except for selected identifiers and the optional `match_probability` and `match_weight` columns.
+- Use exact lowercase suffixes `_l` for Record A and `_r` for Record B. By default, complete pairs follow the order their first column occurs in the file. Names must be unique ignoring case. Unpaired fields are ignored except for cluster IDs, selected identifiers and the optional `match_probability` and `match_weight` columns.
 - Under **Match scores**, choose **Show** to reveal both values for the current pair. **Hide** or moving to another pair conceals both. Missing scores are marked **Unavailable**. The app uses the supplied scores for imported files and calculates a sample weight only for the built-in demo.
 - The two **Record identifiers** selectors accept multiple columns for composite keys. For example, choose `region_l` and `register_l` on the left and `account_r` on the right. Selected identifiers need no matching column on the opposite side. The app preselects `unique_id` and `id` columns when available. Clear a selector to omit those IDs. These choices apply to the current import. Reopening the same file with different selections retains saved decisions.
 - Selected record keys appear first as plain text, without comparison colors, status symbols or character highlights. **Differences only** keeps them visible. Selecting either side of a paired field places the whole row at the top. Keys without matching column names appear side by side in selection order.
@@ -35,6 +35,43 @@ unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
 - CSV uses commas and standard double quoting. Empty cells, Parquet nulls and NaN are missing. Spaces and literal strings such as `NA`, `NULL` and `None` remain values. Store identifiers as strings to retain leading zeroes. Parquet cannot recover formatting already lost when a value was stored numerically.
 - Use flat scalar columns. The app compares the displayed text exactly, with no case folding, trimming or substitutions. Green means equal, yellow means different, red means one missing and grey means both missing. The row symbols provide a second cue. Gold marks show changed characters, and a vertical tick identifies an insertion or deletion on the shorter side. **Differences only** hides agreements and double blanks.
 - File uploads are limited to 100 MB. Use smaller batches for wide or heavily compressed files. Input and selected columns are processed in memory. Use trusted synthetic files for this prototype.
+
+## Compare cluster members
+
+Select **Import → Load cluster demo** and open **View cluster C-001**. This separate example has seven invented records across two clusters. It leaves your original demo history intact.
+
+![Four synthetic records compared against a reference](docs/cluster.png)
+
+**Compare against** moves the selected member into the reference column. Each other column shows agreement, missing values, character differences and configured hints relative to that reference. Keys stay first and unformatted. Larger groups page through eight comparison columns at a time. R1, R2 and so on are local display numbers within this cluster.
+
+**Review pair** lists queue positions, the corresponding member numbers, and each pair's review status. Select **Open pair** to return to the regular decision screen. The cluster view is read-only. Changing the reference neither creates a decision nor changes the pair being reviewed. The reference can be any member, but decisions apply only to pairs in the queue. Undo, progress and comments remain pair-specific.
+
+### Prediction pairs with cluster IDs
+
+Supply `cluster_id` when both sides belong to one cluster, or `cluster_id_l` and `cluster_id_r` for individual memberships. Use CSV or Parquet. A side-specific column takes precedence over the shared column for that side. Blank IDs have no membership. An ordinary prediction file without cluster columns still works as before.
+
+```csv
+cluster_id,unique_id_l,unique_id_r,first_name_l,first_name_r
+C-01,001,002,Alex,Alec
+C-01,002,003,Alec,Alexis
+```
+
+The two pairs above give three members. Select complete, stable record keys for both sides. Membership is scoped to the file and exact cluster ID. Within a cluster, repeated occurrences with the same source dataset, selected key values and displayed fields share one column. Missing keys and conflicting versions stay separate, with a notice. Include paired `source_dataset` columns when IDs can repeat across sources. With no source fields, the keys share one namespace.
+
+A pair spanning two clusters offers both views. Only the members of the selected cluster appear. **Outside** marks the other endpoint in the pair picker. The app does not infer memberships from match scores or saved decisions.
+
+### One row per member
+
+Alternatively, provide a table with `cluster_id`, unsuffixed record fields and no paired columns. The import dialog detects the layout and provides one identifier selector.
+
+```csv
+cluster_id,source_dataset,unique_id,first_name,surname
+C-01,North,001,Alex,Chen
+C-01,Central,002,Alec,Chen
+C-01,North,003,Alexis,Cheng
+```
+
+The first row in each cluster becomes its anchor. Each additional row creates one review pair against that anchor. The example yields two pairs, 001 with 002 and 001 with 003. Every input member remains distinct, even if values repeat. The queue follows the file order of the additional rows. Singletons and blank cluster IDs produce no review pairs. No match scores are assigned to generated pairs. To review a different set of pairings, import those explicit prediction pairs instead.
 
 ## Configure fields and review hints
 
@@ -97,8 +134,8 @@ Use **Also flag decision for cleanup** with 1, 2 or 3 to record both in one step
 
 | Key | Navigation and editing |
 | --- | --- |
-| ← / → | Previous / next in original file order, including saved rows |
-| G | **Go to pair** by its one-based number in the original file. Press Enter to jump or Esc to cancel |
+| ← / → | Previous / next in queue order, including saved rows |
+| G | **Go to pair** by its one-based number in the queue. Press Enter to jump or Esc to cancel |
 | N or S | **Next unreviewed** skips saved pairs and wraps at the end without saving the current pair |
 | U | Undo the latest active save in this file and return to that pair, including across restarts |
 | C / Esc | Focus / leave comments. Decision shortcuts pause while typing |
@@ -109,9 +146,9 @@ Changing a saved decision creates a revision. Undo restores the prior revision, 
 
 ## Persistence and export
 
-SQLite defaults to `local/decisions.sqlite3`. Set `REVIEW_DB` to a different writable database path before launch to use another workspace. Each original file's SHA-256 digest and one-based row number identify a pair in the export. Identical rows at different positions remain distinct. The app does not persist an uploaded prediction file in SQLite. After a refresh or restart, reopen the **same file bytes** to resume at the first unreviewed row. Renaming the file is fine. Re-exporting or reordering it can create a different queue.
+SQLite defaults to `local/decisions.sqlite3`. Set `REVIEW_DB` to a different writable database path before launch to use another workspace. Each original file's SHA-256 digest and one-based queue number identify a pair in the export. For prediction files this is the original data row number. Cluster membership is reconstructed from the same file on import. Identical rows at different positions remain distinct. The app does not persist an uploaded prediction file in SQLite. After a refresh or restart, reopen the **same file bytes** to resume at the first unreviewed row. Renaming the file is fine. Re-exporting or reordering it can create a different queue.
 
-Choose **Export CSV** → **Download CSV** after a save. The UTF-8 CSV contains the latest active revision for each reviewed row in input order. It includes the digest, pair number, paired `source_dataset` values when present, selected identifiers under their original column names, `determination`, independent `cleanup` (0 or 1), comment and UTC review timestamp. For model evaluation use only explicit match and non-match labels. Identifiers and comments are unmodified. Import them as text in spreadsheet software to avoid formula evaluation or numeric conversion.
+Choose **Export CSV** → **Download CSV** after a save. The UTF-8 CSV contains the latest active revision for each reviewed row in input order. It includes the digest, pair number, supplied cluster ID columns, paired `source_dataset` values when present, selected identifiers (with `_l` and `_r` added for generated pairs), `determination`, independent `cleanup` (0 or 1), comment and UTC review timestamp. For model evaluation use only explicit match and non-match labels. Identifiers and comments are unmodified. Import them as text in spreadsheet software to avoid formula evaluation or numeric conversion.
 
 ## Tests
 

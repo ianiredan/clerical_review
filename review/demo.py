@@ -68,3 +68,17 @@ def demo_csv(count: int = 120) -> bytes:
         writer.writerow([r[f] for f in FIELDS for r in (left, right)] +
                         [round(rng.uniform(0.25, 0.99), 5)])
     return output.getvalue().encode("utf-8")
+
+
+def cluster_demo() -> Queue:
+    """Independent demo queue, leaving the original prediction file and reviews intact."""
+    data = """cluster_id,source_dataset,unique_id,surname,first_name,middle_name,date_of_birth,unit_number,building_number,street_name,municipality,postal_code,record_status
+C-001,North,0017,MacKenzie,Catherine,Jean,1978-03-11,2,410,Juniper,Westhaven,Z2K 2R3,Active
+C-001,Central,0104,Mackenzie,Cathy,,1978-03-11,2,410,Juniper,West Haven,Z2K 2R3,Active
+C-001,North,0206,MacKenzie,Catherine,J,1978-11-03,,410,Juniper,Westhaven,Z2K 2R3,Inactive
+C-001,Central,0221,MacKenzie,Clare,May,1984-07-14,5,410,Juniper,Westhaven,Z2K 2R3,Active
+C-002,North,0035,Silva,Gabriel,,1965-09-08,,801,Cedar Ridge,Alder Bay,Z1K 2R5,Active
+C-002,Central,0035,Da Silva,Gabe,,1965-09-08,,801,Cedar Ridge,Alderbay,Z1K 2R5,Inactive
+C-002,Central,0318,Silva,Gabriel,Lee,1965-09-08,4,808,Cedar Ridge,Alder Bay,Z1K 2R5,Active
+"""
+    return load_queue("Synthetic clusters.csv", data.encode("utf-8"))

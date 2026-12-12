@@ -131,17 +131,26 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   get('#shortcuts').onclick = () => dialog.showModal();
   get('#close').onclick = () => dialog.close();
   let pending = false;
-  function send(action, pairNumber = null) {
+  function send(action, pairNumber = null, cluster = null) {
     if (pending) return;
     pending = true;
     setTriggerValue('action', {
-      action, pairNumber, key: d.key, version: d.version,
+      action, pairNumber, cluster, key: d.key, version: d.version,
       comment: comment.value, cleanup: also.checked, onlyChanges: filter.checked
     });
   }
   root.querySelectorAll('[data-action]').forEach(node => {
     node.onclick = () => send(node.dataset.action);
   });
+  const links = get('#cluster-links');
+  links.hidden = !d.clusters.length;
+  links.replaceChildren();
+  for (const id of d.clusters) {
+    const open = document.createElement('button');
+    open.textContent = 'View cluster ' + id;
+    open.onclick = () => send('cluster', null, id);
+    links.append(open);
+  }
   const jump = get('#jump-dialog'), destination = get('#destination');
   destination.max = d.total;
   set('#range', 'Pair number (1–' + d.total.toLocaleString() + ')');

@@ -154,6 +154,62 @@ def smoke(page, port, screenshot):
     page.keyboard.press("u")
     expect(page.locator("#percent")).to_have_text("0%")
 
+    page.locator('[data-action="import"]').click()
+    page.get_by_text("Load cluster demo", exact=True).click()
+    expect(page.locator("#filename")).to_have_text("Synthetic clusters.csv")
+    page.locator("#comment").fill("Draft on first")
+    page.get_by_text("View cluster C-001", exact=True).click()
+    grid = page.locator(".cluster-grid")
+    expect(grid.locator('thead th')).to_have_count(5)
+    expect(grid.locator('tbody tr').first.locator('td')).to_have_text(["0017","0104","0206","0221"])
+    expect(grid.locator("td.different mark").first).to_be_visible()
+    if screenshot:
+        page.screenshot(path=str(Path(screenshot).with_name("cluster.png")))
+    page.keyboard.press("1")
+    expect(page.locator("#reviewed")).to_have_text("0 reviewed")
+    page.get_by_role("combobox", name="Compare against").click()
+    page.get_by_role("option", name="R3 · North · 0206").click()
+    expect(grid.locator('thead th').nth(1)).to_contain_text("R3 · Reference")
+    page.get_by_role("combobox", name="Review pair").click()
+    page.get_by_role("option", name="Pair 2 · R1 ↔ R3 · Unreviewed").click()
+    page.get_by_text("Open pair", exact=True).click()
+    expect(pair).to_have_text("2")
+    expect(page.locator("#comment")).to_have_value("")
+    page.locator('[data-action="previous"]').click()
+    expect(page.locator("#comment")).to_have_value("Draft on first")
+    page.locator('[data-action="match"]').click()
+    expect(pair).to_have_text("2")
+    result = download_one_decision(page)
+    assert result["cluster_id"] == "C-001" and result["unique_id_r"] == "0104"
+    page.locator('[data-action="undo"]').click()
+    expect(page.locator("#reviewed")).to_have_text("0 reviewed")
+    page.locator('[data-action="import"]').click()
+    page.locator('input[type="file"]').set_input_files({
+        "name": "members.csv", "mimeType": "text/csv",
+        "buffer": b"cluster_id,id,name\n001,01,Alex\n001,02,Alec\n001,03,Alexis\n",
+    })
+    expect(page.get_by_text("Cluster members detected.", exact=False)).to_be_visible()
+    page.get_by_text("Open queue", exact=True).click()
+    expect(page.locator("#total")).to_have_text("2")
+    page.get_by_text("View cluster 001", exact=True).click()
+    expect(grid.locator('thead th')).to_have_count(4)
+    page.keyboard.press("Escape")
+    expect(grid).to_be_hidden()
+
+    page.locator('[data-action="import"]').click()
+    page.locator('input[type="file"]').set_input_files({
+        "name": "pairs.csv", "mimeType": "text/csv",
+        "buffer": (b"cluster_id_l,cluster_id_r,id_l,id_r,name_l,name_r\n"
+                   b"01,02,A,B,Alex,Sam\n01,01,A,C,Alex,Alec\n02,02,B,D,Sam,Samantha\n"),
+    })
+    page.get_by_text("Open queue", exact=True).click()
+    expect(page.locator("#cluster-links button")).to_have_count(2)
+    page.get_by_text("View cluster 02", exact=True).click()
+    expect(grid.locator("tbody tr").first.locator("td")).to_have_text(["B", "D"])
+    page.keyboard.press("Escape")
+    expect(grid).to_be_hidden()
+    expect(pair).to_have_text("1")
+
 
 if __name__ == "__main__":
     with sync_playwright() as engine:
