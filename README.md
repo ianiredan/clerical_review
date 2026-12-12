@@ -38,7 +38,7 @@ unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
 
 ## Configure fields and review hints
 
-Edit [fields.toml](fields.toml) beside `app.py`. The examples are commented out, so a new installation keeps the original ordering and exact comparisons. Settings load at the start of each browser session and apply to all queues in that session. To pick up changes, save any decisions, refresh the page and reopen the prediction file. Invalid settings produce a warning and the default view.
+Edit [fields.toml](fields.toml) beside `app.py`. The active `order` setting controls the display order. The optional hint examples are commented out. Settings load at the start of each browser session and apply to all queues in that session. To pick up changes, save any decisions, refresh the page and reopen the prediction file. Invalid settings produce a warning and the default view.
 
 Use the original field name without `_l` or `_r`. For example, the following settings work with `surname_l`, `first_name_l`, `dob_l` and the corresponding right-hand columns.
 
@@ -47,7 +47,10 @@ order = ["surname", "first_name", "dob"]
 
 [fields.first_name]
 label = "Given name"
-aliases = [["Gabriel", "Gabe"], ["Catherine", "Cathy"]]
+alias_file = "aliases/names.example.csv"
+
+[fields.city]
+alias_file = "aliases/cities.example.csv"
 
 [fields.dob]
 label = "Birth date"
@@ -59,6 +62,25 @@ date_format = "%Y-%m-%d"
 - `date_format` enables a day/month swap hint for two valid, distinct dates in the same year. Choose one explicit format per field from `%Y-%m-%d`, `%Y%m%d`, `%d/%m/%Y`, `%m/%d/%Y`, `%d-%m-%Y` or `%m-%d-%Y`. Invalid or missing dates get no hint.
 
 Hints appear under the field label. The original values, disagreement colors and character highlights remain visible, including under **Differences only**. These settings have no effect on the source data, scores, decisions, queue identity or export. To add a new hint type, register a factory in `review/rules.py`. The factory validates the field setting and returns a function that accepts two source strings and returns a short hint or `None`.
+
+### Link larger alias lists
+
+Give each field an `alias_file` in [fields.toml](fields.toml). Uncomment the field table and its setting to try the [name example](aliases/names.example.csv) or [city example](aliases/cities.example.csv). Use the field name in your data, such as `city` or `municipality`. Two fields can point to the same file.
+
+Use a UTF-8 CSV with a header and one alias per row. Either column can come first.
+
+```csv
+canonical,alias
+Robert,Rob
+Robert,Bob
+Roberta,Bobby
+```
+
+Here, Robert, Bob and Rob all belong to the same group. A spelling can occur in multiple groups without merging them. Comparisons ignore case for alias lookup and retain whitespace and punctuation. A **Possible alias** hint leaves the source values and exact comparison unchanged. Small inline lists such as `aliases = [["Robert", "Rob", "Bob"]]` still work.
+
+- Use a path relative to `fields.toml`, an absolute path, a local `file://` URL or a direct HTTPS link such as `alias_file = "https://intranet.example.org/review/cities.csv"`. The server must be able to read the CSV directly. Use trusted links and keep credentials out of the configuration.
+- A browser session loads and indexes each configured link once. Only the alias file is requested. Pair values are never sent to the file server. Refresh the app to pick up file changes. If a file is unavailable or malformed, a warning names the affected field and the other settings stay in effect.
+- Keep your own CSVs separate from the checked-in examples, for example in `local/aliases/`. If you already have a Python dictionary mapping variants to standard names, export it with `pd.Series(lookup, name="canonical").rename_axis("alias").to_csv("names.csv")` and link that file.
 
 ## Review and correct decisions
 

@@ -9,3 +9,5 @@ __pycache__/
 *.parquet
 local/
 .DS_Store
+!aliases/names.example.csv
+!aliases/cities.example.csv

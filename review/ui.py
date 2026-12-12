@@ -77,6 +77,9 @@ def render():
             state.field_profile = load_profile(ASSETS.parents[1] / "fields.toml")
         except (OSError, ValueError) as error:
             st.warning(f"Using default fields. Check fields.toml. {error}")
-    model = view(state.review, state.drafts, state.get("field_profile", DEFAULT))
+    profile = state.get("field_profile", DEFAULT)
+    for warning in profile.warnings:
+        st.warning(warning)
+    model = view(state.review, state.drafts, profile)
     model["onlyChanges"] = state.only_changes
     desk(key="desk", data=model, on_action_change=on_action)

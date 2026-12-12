@@ -4,9 +4,10 @@ from itertools import zip_longest
 from pathlib import Path
 import tomllib
 
+from .aliases import AliasIndex, load_aliases
 from .comparison import Comparison, compare, field_label, source_text
 from .ingest import Queue
-from .rules import RULES, Hint
+from .rules import RULES, Hint, alias_hint
 
 
 @dataclass(frozen=True)
@@ -14,6 +15,7 @@ class FieldProfile:
     order: tuple[str, ...] = ()
     labels: dict[str, str] = field(default_factory=dict)
     rules: dict[str, tuple[Hint, ...]] = field(default_factory=dict)
+    warnings: tuple[str, ...] = ()
 
     def label(self, name: str) -> str:
         return self.labels.get(name, field_label(name))
@@ -40,10 +42,12 @@ def load_profile(path: Path) -> FieldProfile:
         raise ValueError("fields must contain a table for each configured field")
 
     labels, rules = {}, {}
+    files: dict[str, AliasIndex | str] = {}
+    warnings = []
     for name, settings in fields.items():
         if not isinstance(settings, dict):
             raise ValueError(f"Expected a table for fields.{name}")
-        unknown = settings.keys() - {"label", *RULES}
+        unknown = settings.keys() - {"label", "alias_file", *RULES}
         if unknown:
             raise ValueError(f"Unknown settings for {name}: {', '.join(sorted(unknown))}")
         if "label" in settings:
@@ -56,7 +60,22 @@ def load_profile(path: Path) -> FieldProfile:
                                 if key in settings)
         except ValueError as error:
             raise ValueError(f"{name}: {error}") from error
-    return FieldProfile(tuple(order), labels, rules)
+        if "alias_file" in settings:
+            link = settings["alias_file"]
+            if not isinstance(link, str) or not link.strip():
+                raise ValueError(f"{name}: alias_file must be a path or link")
+            if link not in files:
+                try:
+                    files[link] = load_aliases(link, path.parent)
+                except ValueError as error:
+                    files[link] = str(error)
+            index = files[link]
+            if isinstance(index, str):
+                warnings.append(f"Alias file skipped for {name}. {index}")
+            else:
+                message = "Possible name variant" if "aliases" in settings else "Possible alias"
+                rules[name] += (alias_hint(index, message),)
+    return FieldProfile(tuple(order), labels, rules, tuple(warnings))
 
 
 def display_fields(queue: Queue, record: dict, profile: FieldProfile = DEFAULT):
@@ -85,7 +104,8 @@ def display_fields(queue: Queue, record: dict, profile: FieldProfile = DEFAULT):
         row = asdict(result)
         row["label"] = profile.label(name)
         if result.status == "different":
-            hints = [check(result.left, result.right) for check in profile.rules.get(name, ())]
-            if any(hints):
-                row["hint"] = " · ".join(filter(None, hints))
+            hints = (check(result.left, result.right) for check in profile.rules.get(name, ()))
+            message = " · ".join(dict.fromkeys(filter(None, hints)))
+            if message:
+                row["hint"] = message
         yield row

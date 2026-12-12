@@ -9,7 +9,13 @@ order = ["first_name", "surname", "unit_number", "std_street_number", "std_stree
 
 # [fields.first_name]
 # label = "Given name"
-# aliases = [["Catherine", "Cathy"], ["Gabriel", "Gabe"]]
+# alias_file = "aliases/names.example.csv"
+
+# [fields.municipality]
+# alias_file = "aliases/cities.example.csv"
+
+# [fields.city]
+# alias_file = "aliases/cities.example.csv"
 
 # [fields.date_of_birth]
 # label = "Birth date"

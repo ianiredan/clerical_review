@@ -2,6 +2,8 @@
 from collections.abc import Callable
 from datetime import datetime
 
+from .aliases import AliasIndex
+
 Hint = Callable[[str, str], str | None]
 
 
@@ -9,20 +11,22 @@ def alias_rule(groups: list[list[str]]) -> Hint:
     """Each group explicitly defines interchangeable names for a single field."""
     if not isinstance(groups, list):
         raise ValueError("aliases must be a list of name groups")
-    names = []
-    for group in groups:
+    index = AliasIndex()
+    for number, group in enumerate(groups):
         if not isinstance(group, list) or not all(isinstance(v, str) and v.strip() for v in group):
             raise ValueError("each alias group must be a list of nonempty names")
         variants = {v.casefold() for v in group}
         if len(variants) < 2:
             raise ValueError("each alias group needs at least two distinct names")
-        names.append(variants)
+        for variant in variants:
+            index.add(str(number), variant)
 
+    return alias_hint(index, "Possible name variant")
+
+
+def alias_hint(index: AliasIndex, message: str) -> Hint:
     def check(left: str, right: str) -> str | None:
-        a, b = left.casefold(), right.casefold()
-        if a != b and any(a in group and b in group for group in names):
-            return "Possible name variant"
-        return None
+        return message if index.matches(left, right) else None
 
     return check
 
