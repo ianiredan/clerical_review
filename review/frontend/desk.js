@@ -90,7 +90,7 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   set('#record-a', d.record_a);
   set('#record-b', d.record_b);
   set('#status', d.status);
-  get('#status').classList.toggle('saved', d.status !== 'Unreviewed');
+  get('#status').dataset.decision = d.statusKey;
   const done = d.count === d.total;
   const pct = Math.floor(1000 * d.count / d.total) / 10;
   set('#percent', d.count && !pct ? '<0.1%' : pct + '%');
@@ -102,7 +102,7 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   button('undo').disabled = button('export').disabled = !d.count;
   button('previous').disabled = d.number === 1;
   button('next').disabled = d.number === d.total;
-  button('skip').disabled = done || (d.total - d.count === 1 && d.status === 'Unreviewed');
+  button('skip').disabled = done || (d.total - d.count === 1 && d.statusKey === 'unreviewed');
   get('#jump').disabled = d.total === 1;
   const filter = get('#filter'), comment = get('#comment'), also = get('#also');
   comment.value = d.comment;

@@ -23,9 +23,11 @@ def view(review: Review, drafts: dict, profile: FieldProfile = DEFAULT) -> dict:
     decision = review.decision
     record_a = source_text(record.get("source_dataset_l")) or "Record A"
     record_b = source_text(record.get("source_dataset_r")) or "Record B"
+    status_key = "unreviewed"
     status = "Unreviewed"
     if decision:
-        status = LABELS.get(decision.determination, "Manual cleanup")
+        status_key = decision.determination or "cleanup"
+        status = LABELS.get(status_key, "Manual cleanup")
         if decision.cleanup and decision.determination:
             status += " + cleanup"
     comment, cleanup = drafts.get(review.position, (
@@ -36,7 +38,8 @@ def view(review: Review, drafts: dict, profile: FieldProfile = DEFAULT) -> dict:
         "clusters": review.membership.labels(review.position),
         "number": review.position + 1, "total": len(queue),
         "count": len(review.reviewed), "notice": review.notice,
-        "status": status, "comment": comment, "cleanup": cleanup,
+        "status": status, "statusKey": status_key,
+        "comment": comment, "cleanup": cleanup,
         "probability": source_text(record.get("match_probability")),
         "weight": source_text(record.get("match_weight")),
         "record_a": record_a, "record_b": record_b,

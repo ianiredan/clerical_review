@@ -76,11 +76,27 @@ def smoke(page, port, screenshot):
     page.keyboard.press("ArrowLeft")
     expect(pair).to_have_text("1")
     expect(page.locator("#comment")).to_have_value("Check 1234")
-    expect(page.locator("#status")).to_have_text("Match + cleanup")
+    badge = page.locator("#status")
+    expect(badge).to_have_text("Match + cleanup")
+    expect(badge).to_have_css("background-color", "rgb(210, 244, 231)")
     result = download_one_decision(page)
     assert result["comment"] == "Check 1234" and result["cleanup"] == "1"
     page.keyboard.press("u")
     expect(page.locator("#reviewed")).to_have_text("0 reviewed")
+    for shortcut, label, color in [
+        ("1", "Match", "rgb(210, 244, 231)"),
+        ("2", "Non-match", "rgb(255, 224, 223)"),
+        ("3", "Needs review", "rgb(255, 237, 187)"),
+        ("4", "Manual cleanup", "rgb(233, 228, 255)"),
+    ]:
+        page.keyboard.press(shortcut)
+        expect(pair).to_have_text("2")
+        page.keyboard.press("ArrowLeft")
+        expect(badge).to_have_text(label)
+        expect(badge).to_have_css("background-color", color)
+        page.keyboard.press("u")
+        expect(badge).to_have_text("Unreviewed")
+        expect(badge).to_have_css("background-color", "rgb(230, 235, 241)")
     page.locator("#comment").fill("Unsaved draft")
     page.locator("#jump").click()
     target.fill("2")

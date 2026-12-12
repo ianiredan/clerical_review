@@ -41,7 +41,10 @@ h1,h2 {margin:0;line-height:1.2}
 h1 {font-size:26px;letter-spacing:-.8px}
 small {font-size:18px;letter-spacing:-.35px;color:var(--muted);font-weight:500}
 #status {background:#e6ebf1;color:#4a5e74;font-size:12px;font-weight:550;padding:4px 10px;border-radius:20px}
-#status.saved {color:#076551;background:#d2f4e7}
+#status[data-decision=match] {color:#076551;background:#d2f4e7}
+#status[data-decision=non_match] {color:#a32f31;background:#ffe0df}
+#status[data-decision=needs_review] {color:#855300;background:#ffedbb}
+#status[data-decision=cleanup] {color:#5d4ca2;background:#e9e4ff}
 .line {justify-content:space-between}
 .progress {font-size:13px}
 #percent {color:var(--brand);font-weight:650}
