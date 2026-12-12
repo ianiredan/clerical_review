@@ -27,7 +27,7 @@ unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
 00032,00044,Patel,Patel,,,0.56
 ```
 
-- Use exact lowercase suffixes `_l` for Record A and `_r` for Record B. Complete pairs appear in the order their first column occurs. Names must be unique ignoring case. Unpaired fields are ignored except for selected identifiers and the optional `match_probability` and `match_weight` columns.
+- Use exact lowercase suffixes `_l` for Record A and `_r` for Record B. By default, complete pairs follow the order their first column occurs in the file. Names must be unique ignoring case. Unpaired fields are ignored except for selected identifiers and the optional `match_probability` and `match_weight` columns.
 - Under **Match scores**, choose **Show** to reveal both values for the current pair. **Hide** or moving to another pair conceals both. Missing scores are marked **Unavailable**. The app uses the supplied scores for imported files and calculates a sample weight only for the built-in demo.
 - The two **Record identifiers** selectors accept multiple columns for composite keys. For example, choose `region_l` and `register_l` on the left and `account_r` on the right. Selected identifiers need no matching column on the opposite side. The app preselects `unique_id` and `id` columns when available. Clear a selector to omit those IDs. These choices apply to the current import. Reopening the same file with different selections retains saved decisions.
 - Selected record keys appear first as plain text, without comparison colors, status symbols or character highlights. **Differences only** keeps them visible. Selecting either side of a paired field places the whole row at the top. Keys without matching column names appear side by side in selection order.
@@ -35,6 +35,30 @@ unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
 - CSV uses commas and standard double quoting. Empty cells, Parquet nulls and NaN are missing. Spaces and literal strings such as `NA`, `NULL` and `None` remain values. Store identifiers as strings to retain leading zeroes. Parquet cannot recover formatting already lost when a value was stored numerically.
 - Use flat scalar columns. The app compares the displayed text exactly, with no case folding, trimming or substitutions. Green means equal, yellow means different, red means one missing and grey means both missing. The row symbols provide a second cue. Gold marks show changed characters, and a vertical tick identifies an insertion or deletion on the shorter side. **Differences only** hides agreements and double blanks.
 - File uploads are limited to 100 MB. Use smaller batches for wide or heavily compressed files. Input and selected columns are processed in memory. Use trusted synthetic files for this prototype.
+
+## Configure fields and review hints
+
+Edit [fields.toml](fields.toml) beside `app.py`. The examples are commented out, so a new installation keeps the original ordering and exact comparisons. Settings load at the start of each browser session and apply to all queues in that session. To pick up changes, save any decisions, refresh the page and reopen the prediction file. Invalid settings produce a warning and the default view.
+
+Use the original field name without `_l` or `_r`. For example, the following settings work with `surname_l`, `first_name_l`, `dob_l` and the corresponding right-hand columns.
+
+```toml
+order = ["surname", "first_name", "dob"]
+
+[fields.first_name]
+label = "Given name"
+aliases = [["Gabriel", "Gabe"], ["Catherine", "Cathy"]]
+
+[fields.dob]
+label = "Birth date"
+date_format = "%Y-%m-%d"
+```
+
+- `order` belongs above the field tables. Record keys stay first and unformatted. Unlisted fields follow in file order. Names absent from a file are ignored.
+- `label` changes the display name only. Each `aliases` group lists known variants for that field. The hint checks group membership case-insensitively, preserving punctuation and spaces. Case differences alone do not produce a variant hint.
+- `date_format` enables a day/month swap hint for two valid, distinct dates in the same year. Choose one explicit format per field from `%Y-%m-%d`, `%Y%m%d`, `%d/%m/%Y`, `%m/%d/%Y`, `%d-%m-%Y` or `%m-%d-%Y`. Invalid or missing dates get no hint.
+
+Hints appear under the field label. The original values, disagreement colors and character highlights remain visible, including under **Differences only**. These settings have no effect on the source data, scores, decisions, queue identity or export. To add a new hint type, register a factory in `review/rules.py`. The factory validates the field setting and returns a function that accepts two source strings and returns a short hint or `None`.
 
 ## Review and correct decisions
 

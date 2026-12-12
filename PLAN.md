@@ -7,10 +7,13 @@ Phase 1 delivers a single-reviewer workstation. Use only invented data for devel
 ```text
 clerical_review/
   app.py                 Streamlit entry point, file import and export
+  fields.toml            optional field order, labels and review hints
   review/
     demo.py              reproducible synthetic Splink-style pairs
     ingest.py            CSV and Parquet validation, source and pair identity
-    comparison.py        field labels, agreement and character edits
+    comparison.py        default labels, exact agreement and character edits
+    fields.py            field settings and ordered presentation
+    rules.py             optional alias and date checks for differing values
     store.py             SQLite schema, transactions, progress, undo and export
     workflow.py          queue navigation and decision rules
     ui.py                view model and Streamlit integration
@@ -32,4 +35,4 @@ clerical_review/
 
 ## Later phases
 
-Keep field presentation and comparison rules extensible for configurable ordering, aliases and date heuristics. Extend pair identity to cluster membership for multi-record views. Introduce authenticated reviewers, work assignments, database locks, immutable audit events, supervisor decisions and QA sampling before shared production use. Implement an Oracle repository behind the same workflow boundary. Use explicit match labels for evaluation and handle cleanup separately.
+Extend the field settings and rule registry as new review heuristics are validated. Extend pair identity to cluster membership for multi-record views. Introduce authenticated reviewers, work assignments, database locks, immutable audit events, supervisor decisions and QA sampling before shared production use. Implement an Oracle repository behind the same workflow boundary. Use explicit match labels for evaluation and handle cleanup separately.

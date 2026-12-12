@@ -67,6 +67,12 @@ function renderTable(body, fields, onlyChanges) {
     icon.setAttribute('aria-label', icon.title);
     label.append(icon);
     heading.append(label);
+    if (field.hint) {
+      const hint = document.createElement('div');
+      hint.className = 'field-hint';
+      hint.textContent = field.hint;
+      heading.append(hint);
+    }
     row.append(heading);
     renderValue(row.insertCell(), field.left, field.edits, 0);
     renderValue(row.insertCell(), field.right, field.edits, 2);

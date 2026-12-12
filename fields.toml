@@ -1,0 +1,16 @@
+# Optional review settings. Use column names without _l and _r.
+# Uncomment the examples you want. Unlisted fields retain file order.
+# Selected record keys always appear first.
+
+order = ["first_name", "surname", "unit_number", "std_street_number", "std_street_name"]
+
+# [fields.surname]
+# label = "Family name"
+
+# [fields.first_name]
+# label = "Given name"
+# aliases = [["Catherine", "Cathy"], ["Gabriel", "Gabe"]]
+
+# [fields.date_of_birth]
+# label = "Birth date"
+# date_format = "%Y-%m-%d"
