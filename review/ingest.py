@@ -2,7 +2,7 @@
 import csv
 import hashlib
 from dataclasses import dataclass
-from io import BytesIO, StringIO
+from io import BytesIO, TextIOWrapper
 from pathlib import Path
 
 import duckdb
@@ -21,6 +21,7 @@ class Queue:
     name: str
     fields: tuple[str, ...]
     rows: pd.DataFrame
+    identifiers: tuple[str, ...]
 
     def __len__(self):
         return len(self.rows)
@@ -47,18 +48,44 @@ def paired_fields(columns: list[str]) -> tuple[str, ...]:
     return fields
 
 
-def _columns(header, fields):
-    selected = {f"{field}_{side}" for field in fields for side in "lr"}
-    selected.add("match_probability")
-    return [col for col in header if col in selected]
+@dataclass(frozen=True)
+class PredictionSchema:
+    header: tuple[str, ...]
+    fields: tuple[str, ...]
+
+    def options(self, side: str) -> tuple[str, ...]:
+        return tuple(col for col in self.header
+                     if col.endswith("_" + side) and col[:-2].strip()
+                     and col[:-2] != "source_dataset")
+
+    @property
+    def defaults(self) -> tuple[str, ...]:
+        return tuple(f"{name}_{side}" for name in ("unique_id", "id") for side in "lr"
+                     if f"{name}_{side}" in self.header)
 
 
-def _csv(raw: bytes):
-    reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
-    header = next(reader, [])
-    fields = paired_fields(header)
+def _csv_reader(raw):
+    return csv.reader(TextIOWrapper(BytesIO(raw), encoding="utf-8-sig", newline=""), strict=True)
 
-    columns = _columns(header, fields)
+
+def inspect_file(name: str, raw: bytes) -> PredictionSchema:
+    """Read just the header for the two identifier selectors."""
+    try:
+        suffix = Path(name).suffix.lower()
+        if suffix == ".csv":
+            header = next(_csv_reader(raw), [])
+        elif suffix == ".parquet":
+            header = pq.read_schema(BytesIO(raw)).names
+        else:
+            raise ImportProblem("Choose a CSV or Parquet file.")
+    except (csv.Error, UnicodeError, pa.ArrowException, OSError) as exc:
+        raise ImportProblem("Cannot read the header. Check for valid UTF-8 CSV or Parquet.") from exc
+    return PredictionSchema(tuple(header), paired_fields(header))
+
+
+def _csv(raw: bytes, columns):
+    reader = _csv_reader(raw)
+    header = next(reader)
     positions = {name: i for i, name in enumerate(header)}
     indices = [positions[name] for name in columns]
 
@@ -70,13 +97,11 @@ def _csv(raw: bytes):
                 raise ImportProblem(f"CSV record {n} has {len(row)} cells. Expected {len(header)}.")
             yield [row[i] for i in indices]
 
-    return fields, pd.DataFrame(records(), columns=columns, dtype=object)
+    return pd.DataFrame(records(), columns=columns, dtype=object)
 
 
-def _parquet(raw: bytes):
+def _parquet(raw: bytes, columns):
     schema = pq.read_schema(BytesIO(raw))
-    fields = paired_fields(schema.names)
-    columns = _columns(schema.names, fields)
     # Arrow retains timezone metadata and nanosecond precision on zoned timestamps.
     types = [schema.field(name).type for name in columns]
     if any(pa.types.is_timestamp(t) and t.tz for t in types):
@@ -87,20 +112,28 @@ def _parquet(raw: bytes):
             relation = db.read_parquet(BytesIO(raw)).set_alias('pairs')
             refs = [duckdb.ColumnExpression("pairs", c) for c in columns]
             table = relation.select(*refs).to_arrow_table()
-    return fields, table.to_pandas(types_mapper=pd.ArrowDtype)
+    return table.to_pandas(types_mapper=pd.ArrowDtype)
 
 
-def load_queue(name: str, raw: bytes) -> Queue:
-    readers = {".csv": _csv, ".parquet": _parquet}
-    reader = readers.get(Path(name).suffix.lower())
-    if reader is None:
-        raise ImportProblem("Choose a CSV or Parquet file.")
+def load_queue(name: str, raw: bytes, identifiers: tuple[str, ...] | None = None) -> Queue:
+    schema = inspect_file(name, raw)
+    if identifiers is None:
+        identifiers = schema.defaults
+    if set(identifiers).difference(schema.options("l"), schema.options("r")):
+        raise ImportProblem("Select identifier columns present in this prediction file.")
+    sources = ("source_dataset_l", "source_dataset_r") if "source_dataset" in schema.fields else ()
+    export_ids = tuple(dict.fromkeys((*sources, *identifiers)))
+    selected = {f"{field}_{side}" for field in schema.fields for side in "lr"}
+    selected.update(export_ids)
+    selected.update(("match_probability", "match_weight"))
+    columns = [col for col in schema.header if col in selected]
+    reader = _csv if Path(name).suffix.lower() == ".csv" else _parquet
     try:
-        fields, data = reader(raw)
+        data = reader(raw, columns)
     except ImportProblem:
         raise
     except (ValueError, csv.Error, duckdb.Error, OSError, TypeError, OverflowError) as exc:
         raise ImportProblem("Cannot read this file. Check for valid UTF-8 CSV or Parquet.") from exc
     if data.empty:
         raise ImportProblem("The file contains no candidate pairs.")
-    return Queue(hashlib.sha256(raw).hexdigest(), name, fields, data)
+    return Queue(hashlib.sha256(raw).hexdigest(), name, schema.fields, data, export_ids)

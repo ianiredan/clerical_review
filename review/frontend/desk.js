@@ -74,6 +74,8 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   set('#filename', d.name);
   set('#number', d.number.toLocaleString());
   set('#total', d.total.toLocaleString());
+  set('#record-a', d.record_a);
+  set('#record-b', d.record_b);
   set('#status', d.status);
   get('#status').classList.toggle('saved', d.status !== 'Unreviewed');
   const done = d.count === d.total;
@@ -87,7 +89,8 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   button('undo').disabled = button('export').disabled = !d.count;
   button('previous').disabled = d.number === 1;
   button('next').disabled = d.number === d.total;
-  button('skip').disabled = done || d.total === 1;
+  button('skip').disabled = done || (d.total - d.count === 1 && d.status === 'Unreviewed');
+  get('#jump').disabled = d.total === 1;
   const filter = get('#filter'), comment = get('#comment'), also = get('#also');
   comment.value = d.comment;
   also.checked = d.cleanup;
@@ -98,41 +101,60 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   };
   filter.onchange();
 
-  const score = get('#score');
-  score.hidden = true;
-  get('#reveal').disabled = d.probability === null;
-  set('#reveal span', d.probability === null ? 'Unavailable' : 'Show');
-  get('#reveal').onclick = () => {
-    score.hidden = !score.hidden;
-    set('#reveal span', score.hidden ? 'Show' : 'Hide');
-    set('#score', score.hidden ? '' : d.probability);
-  };
-  const dialog = get('dialog');
+  const score = get('#score'), reveal = get('#reveal');
+  reveal.disabled = d.probability == null && d.weight == null;
+  function showScores(visible) {
+    score.hidden = !visible;
+    reveal.setAttribute('aria-expanded', String(visible));
+    set('#reveal span', reveal.disabled ? 'Unavailable' : visible ? 'Hide' : 'Show');
+    set('#probability', visible ? (d.probability ?? 'Unavailable') : '');
+    set('#weight', visible ? (d.weight ?? 'Unavailable') : '');
+  }
+  showScores(false);
+  reveal.onclick = () => showScores(score.hidden);
+  const dialog = get('dialog[aria-label="Keyboard shortcuts"]');
   get('#shortcuts').onclick = () => dialog.showModal();
   get('#close').onclick = () => dialog.close();
   let pending = false;
+  function send(action, pairNumber = null) {
+    if (pending) return;
+    pending = true;
+    setTriggerValue('action', {
+      action, pairNumber, key: d.key, version: d.version,
+      comment: comment.value, cleanup: also.checked, onlyChanges: filter.checked
+    });
+  }
   root.querySelectorAll('[data-action]').forEach(node => {
-    node.onclick = () => {
-      if (pending) return;
-      pending = true;
-      setTriggerValue('action', {
-        action: node.dataset.action, key: d.key, version: d.version,
-        comment: comment.value, cleanup: also.checked, onlyChanges: filter.checked
-      });
-    };
+    node.onclick = () => send(node.dataset.action);
   });
+  const jump = get('#jump-dialog'), destination = get('#destination');
+  destination.max = d.total;
+  set('#range', 'Pair number (1–' + d.total.toLocaleString() + ')');
+  get('#jump').onclick = () => {
+    destination.value = d.number;
+    jump.showModal();
+    destination.focus();
+    destination.select();
+  };
+  get('#cancel-jump').onclick = () => jump.close();
+  get('#jump-dialog form').onsubmit = event => {
+    event.preventDefault();
+    jump.close();
+    send('go_to', destination.valueAsNumber);
+  };
   const shortcuts = {
     '1':'match', '2':'non_match', '3':'needs_review', '4':'cleanup',
-    arrowleft:'previous', arrowright:'next', s:'skip', u:'undo'
+    arrowleft:'previous', arrowright:'next', s:'skip', n:'skip', u:'undo'
   };
   function keydown(e) {
-    if (dialog.open || document.querySelector('[role="dialog"]') || e.repeat ||
+    if (dialog.open || jump.open || document.querySelector('[role="dialog"]') || e.repeat ||
         e.ctrlKey || e.metaKey || e.altKey || e.isComposing || pending) return;
     const target = e.composedPath()[0];
     if (target === comment && e.key === 'Escape') comment.blur();
     if (target.isContentEditable || target.matches?.('textarea,select,input:not([type=checkbox])')) return;
     const key = e.key.toLowerCase();
     if (Object.hasOwn(shortcuts, key)) button(shortcuts[key]).click();
+    else if (key === 'g') get('#jump').click();
     else if (key === 'c') comment.focus();
     else if (key === 'd') filter.click();
     else if (key === '?') dialog.showModal();

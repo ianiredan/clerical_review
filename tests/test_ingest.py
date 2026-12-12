@@ -97,3 +97,10 @@ def test_parquet_keeps_zoned_timestamps():
     df = pd.DataFrame({"time_l": [stamp], "time_r": [None]})
     record = load_queue("time.parquet", df.to_parquet(index=False)).row(0)
     assert source_text(record["time_l"]) == str(stamp)
+
+
+def test_reject_invalid_identifier_columns():
+    raw = b"id_l,id_r,match_probability\n1,2,0.9\n"
+    for name in ("absent_r", "match_probability", "comment"):
+        with pytest.raises(ImportProblem, match="identifier"):
+            load_queue("test.csv", raw, (name,))

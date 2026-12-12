@@ -1,7 +1,10 @@
 """Invented people, locations and identifier formats. No external data."""
 import csv
 from io import StringIO
+from math import log2
 from random import Random
+
+from .ingest import Queue, load_queue
 
 FIELDS = (
     "unique_id", "surname", "first_name", "middle_name", "date_of_birth",
@@ -9,6 +12,14 @@ FIELDS = (
     "street_type", "municipality", "postal_code", "registration_effective_date",
     "record_status",
 )
+
+
+def demo_queue() -> Queue:
+    # Enrich only the built-in demo after hashing so its saved reviews still load.
+    queue = load_queue("Synthetic demo.csv", demo_csv())
+    probabilities = queue.rows["match_probability"].astype(float)
+    queue.rows["match_weight"] = [f"{log2(p / (1 - p)):.5f}" for p in probabilities]
+    return queue
 
 
 def demo_csv(count: int = 120) -> bytes:

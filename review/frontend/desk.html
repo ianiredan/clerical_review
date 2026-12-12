@@ -21,11 +21,12 @@
       <h1>Pair <span id="number"></span> <small>of <span id="total"></span></small></h1>
       <span id="status"></span>
       <span class="spacer"></span>
+      <button id="jump" title="Go to pair number (G)">Go to pair</button>
       <div class="group">
-        <button data-action="previous" title="Previous pair (←)"><i data-icon="left"></i>Previous</button>
-        <button data-action="next" title="Next pair (→)">Next<i data-icon="right"></i></button>
+        <button data-action="previous" aria-label="Previous pair" title="Previous pair (←)"><i data-icon="left"></i><span>Previous</span></button>
+        <button data-action="next" aria-label="Next pair" title="Next pair (→)"><span>Next</span><i data-icon="right"></i></button>
       </div>
-      <button data-action="skip" title="Next unreviewed pair (S)"><i data-icon="skip"></i>Skip</button>
+      <button data-action="skip" title="Skip to the next unreviewed pair (N or S)"><i data-icon="skip"></i>Next unreviewed</button>
       <button data-action="undo" title="Undo last decision (U)"><i data-icon="undo"></i>Undo</button>
     </div>
     <div class="progress">
@@ -44,7 +45,7 @@
       <table>
         <colgroup><col class="field"><col><col></colgroup>
         <thead>
-          <tr><th>Field</th><th><i data-icon="person"></i>Record A</th><th><i data-icon="person"></i>Record B</th></tr>
+          <tr><th>Field</th><th><i data-icon="person"></i><span id="record-a">Record A</span></th><th><i data-icon="person"></i><span id="record-b">Record B</span></th></tr>
         </thead>
         <tbody></tbody>
       </table>
@@ -64,9 +65,15 @@
         <textarea id="comment" rows="3" placeholder="Add a note for this pair…" spellcheck="false"></textarea>
         <div class="hint"><i data-icon="forward"></i>Decisions save and advance automatically.</div>
       </section>
-      <section class="panel probability">
-        <div class="line"><strong>Match probability</strong><button id="reveal"><i data-icon="eye"></i><span>Show</span></button></div>
-        <div id="score" hidden></div>
+      <section class="panel scores">
+        <div class="line">
+          <strong>Match scores</strong>
+          <button id="reveal" aria-controls="score" aria-expanded="false"><i data-icon="eye"></i><span>Show</span></button>
+        </div>
+        <dl id="score" hidden>
+          <div class="line"><dt>Match probability</dt><dd id="probability"></dd></div>
+          <div class="line"><dt>Match weight</dt><dd id="weight"></dd></div>
+        </dl>
       </section>
       <div id="notice" role="status"></div>
     </aside>
@@ -77,9 +84,22 @@
   <div class="line">Match / Non-match <span><kbd>1</kbd> <kbd>2</kbd></span></div>
   <div class="line">Needs review / Manual cleanup <span><kbd>3</kbd> <kbd>4</kbd></span></div>
   <div class="line">Previous / Next <span><kbd>←</kbd> <kbd>→</kbd></span></div>
-  <div class="line">Skip / Undo <span><kbd>S</kbd> <kbd>U</kbd></span></div>
+  <div class="line">Go to pair <kbd>G</kbd></div>
+  <div class="line">Next unreviewed <span><kbd>N</kbd> or <kbd>S</kbd></span></div>
+  <div class="line">Undo <kbd>U</kbd></div>
   <div class="line">Write a comment <kbd>C</kbd></div>
   <div class="line">Leave comment box <kbd>Esc</kbd></div>
   <div class="line">Toggle differences only <kbd>D</kbd></div>
   <p>Shortcuts pause while you type. Manual cleanup keeps any saved match decision.</p>
+</dialog>
+<dialog id="jump-dialog" aria-labelledby="jump-heading">
+  <form>
+    <div class="line"><h2 id="jump-heading">Go to pair</h2></div>
+    <label for="destination" id="range"></label>
+    <input id="destination" type="number" inputmode="numeric" min="1" step="1" required>
+    <div class="jump-buttons">
+      <button type="button" id="cancel-jump">Cancel</button>
+      <button type="submit">Go to pair</button>
+    </div>
+  </form>
 </dialog>

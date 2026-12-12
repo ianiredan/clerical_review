@@ -19,7 +19,7 @@ For the existing development environment, run `.venv/bin/python -m streamlit run
 
 ## Load predictions
 
-Select **Import** and choose a UTF-8 CSV with a header or a Parquet file, then select **Open queue**. Choose **Load synthetic demo** to return to the example. Each row is one pair. A minimal synthetic example follows.
+Select **Import** and choose a UTF-8 CSV with a header or a Parquet file. Select any identifier columns for the left and right records, then choose **Open queue**. Choose **Load synthetic demo** to return to the example. Each row is one pair. A minimal synthetic example follows.
 
 ```csv
 unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
@@ -27,7 +27,10 @@ unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
 00032,00044,Patel,Patel,,,0.56
 ```
 
-- Use exact lowercase suffixes `_l` for Record A and `_r` for Record B. Complete pairs appear in the order their first column occurs. Names must be unique ignoring case. Unpaired fields are ignored except for the optional `match_probability`. **Show** reveals it only for the current pair.
+- Use exact lowercase suffixes `_l` for Record A and `_r` for Record B. Complete pairs appear in the order their first column occurs. Names must be unique ignoring case. Unpaired fields are ignored except for selected identifiers and the optional `match_probability` and `match_weight` columns.
+- Under **Match scores**, choose **Show** to reveal both values for the current pair. **Hide** or moving to another pair conceals both. Missing scores are marked **Unavailable**. The app uses the supplied scores for imported files and calculates a sample weight only for the built-in demo.
+- The two **Record identifiers** selectors accept multiple columns for composite keys. For example, choose `region_l` and `register_l` on the left and `account_r` on the right. Selected identifiers need no matching column on the opposite side. The app preselects `unique_id` and `id` columns when available. Clear a selector to omit those IDs. These choices apply to the current import. Reopening the same file with different selections retains saved decisions.
+- Optional paired `source_dataset_l` and `source_dataset_r` values name the two table columns. They are also included in CSV exports and are not shown as comparison fields.
 - CSV uses commas and standard double quoting. Empty cells, Parquet nulls and NaN are missing. Spaces and literal strings such as `NA`, `NULL` and `None` remain values. Store identifiers as strings to retain leading zeroes. Parquet cannot recover formatting already lost when a value was stored numerically.
 - Use flat scalar columns. The app compares the displayed text exactly, with no case folding, trimming or substitutions. Green means equal, yellow means different, red means one missing and grey means both missing. The row symbols provide a second cue. Gold marks show changed characters, and a vertical tick identifies an insertion or deletion on the shorter side. **Differences only** hides agreements and double blanks.
 - File uploads are limited to 100 MB. Use smaller batches for wide or heavily compressed files. Input and selected columns are processed in memory. Use trusted synthetic files for this prototype.
@@ -48,7 +51,8 @@ Use **Also flag decision for cleanup** with 1, 2 or 3 to record both in one step
 | Key | Navigation and editing |
 | --- | --- |
 | ← / → | Previous / next in original file order, including saved rows |
-| S | Skip without saving and jump to the next unreviewed row |
+| G | **Go to pair** by its one-based number in the original file. Press Enter to jump or Esc to cancel |
+| N or S | **Next unreviewed** skips saved pairs and wraps at the end without saving the current pair |
 | U | Undo the latest active save in this file and return to that pair, including across restarts |
 | C / Esc | Focus / leave comments. Decision shortcuts pause while typing |
 | D | Toggle differences only |
@@ -60,7 +64,7 @@ Changing a saved decision creates a revision. Undo restores the prior revision, 
 
 SQLite defaults to `local/decisions.sqlite3`. Set `REVIEW_DB` to a different writable database path before launch to use another workspace. Each original file's SHA-256 digest and one-based row number identify a pair in the export. Identical rows at different positions remain distinct. The app does not persist an uploaded prediction file in SQLite. After a refresh or restart, reopen the **same file bytes** to resume at the first unreviewed row. Renaming the file is fine. Re-exporting or reordering it can create a different queue.
 
-Choose **Export CSV** → **Download CSV** after a save. The UTF-8 CSV contains the latest active revision for each reviewed row in input order. It includes the digest, pair number, available paired `source_dataset`, `unique_id` and `id` values, `determination`, independent `cleanup` (0 or 1), comment and UTC review timestamp. For model evaluation use only explicit match and non-match labels. Identifiers and comments are unmodified. Import them as text in spreadsheet software to avoid formula evaluation or numeric conversion.
+Choose **Export CSV** → **Download CSV** after a save. The UTF-8 CSV contains the latest active revision for each reviewed row in input order. It includes the digest, pair number, paired `source_dataset` values when present, selected identifiers under their original column names, `determination`, independent `cleanup` (0 or 1), comment and UTC review timestamp. For model evaluation use only explicit match and non-match labels. Identifiers and comments are unmodified. Import them as text in spreadsheet software to avoid formula evaluation or numeric conversion.
 
 ## Tests
 

@@ -37,7 +37,8 @@ class Review:
                 self.position = candidate
                 return
 
-    def act(self, action: str, comment: str = "", cleanup: bool = False):
+    def act(self, action: str, comment: str = "", cleanup: bool = False,
+            *, pair_number: int | None = None):
         self.notice = ""
         key = self.queue.key
         if action in LABELS or action == "cleanup":
@@ -58,6 +59,11 @@ class Review:
                 if self.decision is None:
                     self.reviewed.discard(previous)
                 self.notice = f"Undid pair {previous + 1}"
+        elif action == "go_to":
+            if type(pair_number) is int and 1 <= pair_number <= len(self.queue):
+                self.position = pair_number - 1
+            else:
+                self.notice = f"Enter a pair number from 1 to {len(self.queue):,}."
         elif action == "skip":
             old = self.position
             self._advance(old)
@@ -72,8 +78,7 @@ class Review:
 
     def export_csv(self) -> bytes:
         rows = self.store.results(self.queue.key)
-        ids = [f"{name}_{side}" for name in ("source_dataset", "unique_id", "id")
-               if name in self.queue.fields for side in "lr"]
+        ids = self.queue.identifiers
         columns = ["dataset_sha256", "pair_number", *ids, "determination", "cleanup",
                    "comment", "reviewed_at"]
         for row in rows:

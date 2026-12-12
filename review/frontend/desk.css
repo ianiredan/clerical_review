@@ -103,14 +103,23 @@ kbd {font-family:inherit;font-size:12px;font-weight:500;display:inline-block;bor
 textarea {width:100%;display:block;resize:vertical;border-radius:7px;font:inherit;padding:11px;border:1px solid #cbd5df;color:var(--ink)}
 textarea::placeholder {color:#758499}
 .hint {color:var(--muted);font-size:12px;gap:5px;margin-top:14px}
-.probability {margin-top:15px;padding:15px 20px;font-size:14px}
+.scores {margin-top:15px;padding:15px 20px;font-size:14px}
 #reveal {color:var(--brand)}
-#score {margin-top:8px;overflow-wrap:anywhere}
+#score {margin:10px 0 0;padding-top:8px;border-top:1px solid var(--edge);font-size:13px}
+#score .line + .line {margin-top:6px}
+#score dt {flex:none;color:var(--muted)}
+#score dd {margin:0;font-weight:600;overflow-wrap:anywhere;text-align:right}
 #notice {color:var(--brand);font-size:13px;margin:14px 2px}
 dialog {background:white;color:var(--ink);width:min(410px,90%);padding:22px;border:none;border-radius:12px;box-shadow:0 20px 50px #1c345122}
 dialog::backdrop {background:#14283866}
 dialog .line {margin-bottom:13px}
 dialog p {margin:15px 0 0;color:var(--muted);font-size:13px}
+#destination {width:100%;height:38px;cursor:text;margin:9px 0 20px;padding:6px 10px;font:inherit;color:inherit;border:1px solid var(--edge);border-radius:6px}
+.jump-buttons {display:flex;justify-content:flex-end;gap:9px}
+.jump-buttons button[type=submit] {background:var(--brand);color:white;border-color:var(--brand)}
+@media(max-width:1220px) {
+  .group button span {display:none}
+}
 @media(max-height:820px) {
   .bar {min-height:55px}
   .toolbar,.progress {margin:13px 0}
@@ -118,7 +127,7 @@ dialog p {margin:15px 0 0;color:var(--muted);font-size:13px}
   .decision {padding:15px 17px}
   .actions {gap:8px;margin:14px 0}
   .comment {margin-top:14px;padding-top:12px}
-  .probability {margin-top:12px;padding:12px 17px}
+  .scores {margin-top:12px;padding:12px 17px}
 }
 @media(max-width:1130px) {
   .wrap {width:97%}

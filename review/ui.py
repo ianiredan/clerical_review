@@ -21,6 +21,8 @@ def view(review: Review, drafts: dict) -> dict:
     queue = review.queue
     record = queue.row(review.position)
     decision = review.decision
+    record_a = source_text(record.get("source_dataset_l")) or "Record A"
+    record_b = source_text(record.get("source_dataset_r")) or "Record B"
     status = "Unreviewed"
     if decision:
         status = LABELS.get(decision.determination, "Manual cleanup")
@@ -35,8 +37,10 @@ def view(review: Review, drafts: dict) -> dict:
         "count": len(review.reviewed), "notice": review.notice,
         "status": status, "comment": comment, "cleanup": cleanup,
         "probability": source_text(record.get("match_probability")),
+        "weight": source_text(record.get("match_weight")),
+        "record_a": record_a, "record_b": record_b,
         "fields": [asdict(compare(name, record[name + "_l"], record[name + "_r"]))
-                   for name in queue.fields],
+                   for name in queue.fields if name != "source_dataset"],
     }
 
 
@@ -56,7 +60,7 @@ def on_action():
         review.version += 1
         return
     try:
-        review.act(action, comment, cleanup)
+        review.act(action, comment, cleanup, pair_number=event.get("pairNumber"))
     except DatabaseError:
         review.version += 1
         review.notice = "Database error. Check storage and retry."
