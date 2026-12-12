@@ -1,6 +1,6 @@
 # Pairwise · Splink clerical review
 
-A local Streamlit workstation for reviewing candidate pairs and comparing records within clusters. Phase 1 is for one reviewer and one active browser tab. The built-in queue contains 120 invented pairs and requires no Splink installation or voter data.
+A local Streamlit workstation for reviewing candidate pairs and comparing records within clusters. Phase 1 is for one reviewer and one active browser tab. The built-in queue contains 120 invented pairs and requires no Splink installation or real data.
 
 ![Synthetic demonstration queue](docs/preview.png)
 
