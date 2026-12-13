@@ -15,7 +15,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-For the existing development environment, run `.venv/bin/python -m streamlit run app.py`. On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. Open the local URL printed by Streamlit, normally [127.0.0.1:8501](http://127.0.0.1:8501). The configuration in this folder binds the server to loopback. Stop it with Ctrl+C.
+When upgrading an existing environment, stop the server and run `.venv/bin/python -m pip install -r requirements.txt` to include `cryptography`. Start the app with `.venv/bin/python -m streamlit run app.py`. On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. Open the local URL printed by Streamlit, normally [127.0.0.1:8501](http://127.0.0.1:8501). The configuration in this folder binds the server to loopback. Stop it with Ctrl+C.
 
 ## Team review
 
@@ -36,13 +36,23 @@ Reviewers share a queue automatically. No supervisor action is needed to distrib
 
 1. **Take the next pair.** Opening a queue, saving a decision or choosing **Next available** (**N**) selects an unreviewed pair and takes an exclusive 15-minute database lock in one transaction. The search wraps and skips pairs locked by other sessions. If all remaining pairs are locked, use **Next available** again when work becomes free. **Work → Shared queue** also lists available pair numbers.
 2. **Review or revise.** Opening an available pair directly also locks it. **Refresh** rechecks the state and renews a held lock. Use **Edit review** to revise your own saved decisions. Other reviewers’ decisions are read-only. **Undo** checks your latest active save in the file and refuses if it was superseded, locked elsewhere or finalized.
-3. **Leave a pair.** Moving away, switching queues, **Release lock** and **Work → Sign out** release your lock. Skipped pairs immediately return to the shared queue. A closed or reloaded tab can leave a lock behind until expiry. A stale tab cannot save after expiry. Refresh and inspect the latest values before retrying.
+3. **Leave a pair.** Moving away, switching queues, **Release lock** and **Work → Sign out** release your lock. Skipped pairs immediately return to the shared queue. Reloading the same tab keeps its active lock. Closing a tab without signing out can leave a lock behind until expiry. A stale tab cannot save after expiry. Refresh and inspect the latest values before retrying.
 4. **Supervise.** **Work → Shared queue** shows each reviewer’s current review count and active locks. **Next referral** or **N** opens an outstanding **Needs review** pair. You can also jump to any reviewed pair. Choose **Supervisor decision**, select **Match** or **Non-match**, set the independent cleanup flag, and enter a reason. The final decision takes precedence and prevents reviewer edits. **Reopen decision** requires a reason, restores the reviewer’s decision and retains the earlier ruling in history.
 5. **Inspect history.** Open **Work → Pair … history** for dated events with the actor, affected decision and details. Lock acquisition and release, detected expiry, review saves, undo, supervisor decisions and reopening are recorded in the same SQLite transaction as the change. Expiry is logged on the next lock cleanup, with the actor who detected it and the former owner in the details.
 
 Progress covers the whole file. The available count includes the unreviewed pair locked in your current tab. The supervisor count covers unresolved referrals. All signed-in users with the same file can inspect its pairs, comments and history and export its decisions.
 
 When upgrading, stop all older servers first. Existing individual assignments no longer restrict access to unreviewed pairs. Prior assignment events remain in history. The CSV retains the `assignee` column for historical assignments, which can differ from the person who reviewed the pair. Use `reviewer` for the actual reviewer.
+
+## Resume work
+
+**Refresh the current tab.** Pairwise restores the signed-in account, open dataset, identifier choices, pair number and any still-active lock. This also works for a solo session. The server rechecks current decisions and locks before enabling editing. A reload does not extend a lock or displace another reviewer. A new tab requires its own sign-in.
+
+**Sign in again.** Pairwise automatically opens the last CSV or Parquet imported by that account, including its identifier choices. Reviewers start on the next available unreviewed pair. Supervisors start on an outstanding referral when one exists. The first successful import after this upgrade enables restoration. Older versions kept only the file digest. Loading a demo does not replace the remembered import. Accounts without a remembered file start on the synthetic demo.
+
+**Remove the remembered file.** Choose **Work → Forget dataset**. This deletes the account's saved import while keeping the current queue, decisions and audit history. The next sign-in starts with the demo unless another file is imported. **Sign out** ends the current tab session and releases its lock. It keeps the remembered import for next time.
+
+The browser holds a random single-use reload token in tab storage. Each reload rotates it. The Streamlit process keeps up to 64 recent tab checkpoints. Restoration requires the same running process, browser tab storage and a checkpoint less than one hour old. If restoration expires, the server restarts, or browser storage is blocked, sign in again. The encrypted last import remains available after restart. Solo mode has no account and keeps no permanent copy of the upload. Save edits before reloading because unsent comments and open dialog selections can be lost.
 
 ## Load predictions
 
@@ -121,7 +131,7 @@ The first row in each cluster becomes its anchor. Each additional row creates on
 
 Hints appear below the field label or a cluster member's value. An exact disagreement stays yellow with the original character highlights, including under **Differences only**. Hints never change the source, match scores, decisions, cleanup flags or exports. Identifiers and missing or identical values receive no hints. A known relationship between values does not establish that the two records refer to the same person.
 
-Edit [fields.toml](fields.toml) beside `app.py`. Use the field name without `_l` or `_r`. The app reads settings once per session. After saving changes, refresh the page and reopen the prediction file. Save any pending decision first. Invalid configuration produces a warning and the default view.
+Edit [fields.toml](fields.toml) beside `app.py`. Use the field name without `_l` or `_r`. The app reads settings once per session. After saving changes, refresh the page to reload the settings. Save any pending decision first. Invalid configuration produces a warning and the default view.
 
 ### Enabled in the supplied configuration
 
@@ -216,7 +226,7 @@ Changing a saved decision creates a revision. Undo restores the prior revision, 
 
 ## Persistence and export
 
-SQLite defaults to `local/decisions.sqlite3`. Set `REVIEW_DB` to a different writable database path before launch to use another workspace. Each original file's SHA-256 digest and one-based queue number identify a pair in the export. For prediction files this is the original data row number. Cluster membership is reconstructed from the same file on import. Identical rows at different positions remain distinct. The app does not persist an uploaded prediction file in SQLite. After a refresh or restart, reopen the **same file bytes** to resume at the first unreviewed row. Renaming the file is fine. Re-exporting or reordering it can create a different queue.
+SQLite defaults to `local/decisions.sqlite3`. Set `REVIEW_DB` to a different writable database path before launch to use another workspace. Each original file's SHA-256 digest and one-based queue number identify a pair in the export. For prediction files this is the original data row number. Cluster membership is reconstructed from the same file on import. Identical rows at different positions remain distinct. For signed-in accounts, SQLite stores one encrypted copy of the original upload per account, including columns outside the comparison, the file name and identifier selections. Each new import replaces the previous saved copy. The app uses AES-GCM with a password-derived key separate from the sign-in verifier. A password or account reset can make that copy unreadable. Keep the original source and reimport the **same file bytes** to recover the review history if needed. Renaming the file is fine. Re-exporting or reordering it can create a different queue.
 
 Choose **Export CSV** → **Download CSV** after a save. The UTF-8 CSV contains the effective decision for each reviewed row in input order. It includes the digest, pair number, supplied cluster ID columns, paired `source_dataset` values when present, selected identifiers (with `_l` and `_r` added for generated pairs), `determination`, independent `cleanup` (0 or 1), comment and UTC review timestamp. When a final decision exists, `determination` and `cleanup` reflect that ruling. The original `comment` and `reviewed_at` remain paired with `reviewer`, `reviewer_determination` and `reviewer_cleanup`. Additional columns include `assignee`, `supervisor`, `supervisor_determination`, `supervisor_cleanup`, `supervisor_reason` and `supervisor_at`. Reopened rulings remain in history only. For model evaluation use only explicit match and non-match labels. Identifiers and comments are unmodified. Import them as text in spreadsheet software to avoid formula evaluation or numeric conversion.
 
@@ -248,4 +258,4 @@ See [the development plan](PLAN.md) for the structure and roadmap. Streamlit own
 
 Team mode uses short SQLite write transactions with database-backed leases keyed by file and pair. Solo mode assumes one user and checks the version shown before saving. SQLite triggers reject changing, deleting or replacing audit events. An operator with permission to alter the database schema or replace the file could bypass those protections. Use separately protected audit storage if you need guarantees against database administrators.
 
-Keep this prototype on a trusted host with synthetic data. The SQLite file contains unencrypted comments, decision history, audit details and credential hashes. Protect its directory, backups and exports. Before shared production deployment, plan for managed identity, account revocation, login throttling, transport and storage protection, dataset access controls, retention, backups and operational monitoring. Test the chosen database and concurrency limits under realistic load.
+Keep this prototype on a trusted host with synthetic data. The saved upload is encrypted separately. Comments, decision history and audit details are still stored in plain text, and SQLite also contains credential hashes. Plan for the database and its backups to grow by up to one upload per account. Forgetting an import does not erase historical backups. Protect its directory, backups and exports. Before shared production deployment, plan for managed identity, account revocation, login throttling, transport and storage protection, dataset access controls, retention, backups and operational monitoring. Test the chosen database and concurrency limits under realistic load.

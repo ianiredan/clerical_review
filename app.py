@@ -1,5 +1,7 @@
 """Run with python -m streamlit run app.py from clerical_review/."""
 
+from sqlite3 import Error as DatabaseError
+
 import streamlit as st
 
 from review.cluster_ui import show_cluster
@@ -7,8 +9,8 @@ from review.database import database_path
 from review.demo import cluster_demo, demo_queue
 from review.fields import DEFAULT
 from review.ingest import CLUSTER_COLUMNS, ImportProblem, inspect_file, load_queue
-from review.store import SQLiteStore
-from review.ui import render
+from review.imports import recall, remember
+from review.ui import render, start_session
 from review.work_ui import require_login, show_work, supervisor_decision
 from review.workflow import Review
 
@@ -22,6 +24,7 @@ def open_queue(queue):
 
 @st.dialog("Import predictions")
 def import_file():
+    state = st.session_state
     st.write("Upload CSV or Parquet prediction pairs, or a cluster table with "
              "`cluster_id` and one row per record. Reopen identical files to resume.")
     file = st.file_uploader("Prediction file", type=["csv", "parquet"])
@@ -53,9 +56,17 @@ def import_file():
                     st.caption("Cluster IDs detected. Select stable identifiers on both sides "
                                "to group repeated appearances of the same record.")
             st.caption("Switching queues discards unsaved comment drafts.")
+            if state.store.role != "solo":
+                st.caption("Your account remembers one encrypted file and its identifier choices "
+                           "for next sign-in. Use Work → Forget dataset to remove the saved copy.")
             if st.button("Open queue", type="primary"):
-                open_queue(load_queue(file.name, raw, tuple(selected)))
+                queue = load_queue(file.name, raw, tuple(selected))
+                if state.store.role != "solo":
+                    remember(state.store, file.name, raw, tuple(selected))
+                open_queue(queue)
                 st.rerun()
+        except DatabaseError:
+            st.error("Could not open the dataset. Check database storage and retry.")
         except ImportProblem as error:
             st.error(str(error))
     if st.button("Load cluster demo"):
@@ -91,11 +102,16 @@ st.html("""<style>
 [data-testid="stMainBlockContainer"] {padding:0!important; max-width:none!important}
 </style>""")
 state = st.session_state
-if "store" not in state:
-    state.store = SQLiteStore(database_path())
+start_session(database_path())
 require_login(state.store)
 if "review" not in state:
-    open_queue(demo_queue())
+    queue = None
+    if state.store.role != "solo":
+        try:
+            queue = recall(state.store)
+        except ImportProblem as error:
+            st.warning(str(error))
+    open_queue(queue if queue is not None else demo_queue())
 render()
 modal = state.pop("modal", None)
 if modal == "work":

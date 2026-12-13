@@ -81,6 +81,9 @@ function renderTable(body, fields, onlyChanges) {
 }
 
 export default function({parentElement: root, data: d, setTriggerValue}) {
+  try {
+    sessionStorage.setItem('pairwise.resume:' + location.pathname, d.ticket);
+  } catch { /* Browsing still works without tab storage. */ }
   const get = selector => root.querySelector(selector);
   const set = (selector, text) => { get(selector).textContent = text; };
   const button = action => get('[data-action="' + action + '"]');

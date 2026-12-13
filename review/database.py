@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS accounts (
     name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK(role IN ('reviewer','supervisor')),
     salt BLOB NOT NULL, digest BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS last_imports (
+    actor TEXT PRIMARY KEY REFERENCES accounts(name) ON DELETE CASCADE,
+    payload BLOB NOT NULL
+);
 CREATE TABLE IF NOT EXISTS assignments (
     dataset TEXT NOT NULL, position INTEGER NOT NULL CHECK(position >= 0),
     assignee TEXT NOT NULL REFERENCES accounts(name), PRIMARY KEY(dataset, position)
@@ -108,6 +112,8 @@ class Database:
         self.session = secrets.token_hex(24)
         self.actor = "local"
         self.role = "solo"
+        self.import_key = None
+        self.credential = None
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with self.connection() as db:
             db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
@@ -142,14 +148,25 @@ class Database:
         candidate = _digest(password, user["salt"] if user else bytes(16))
         if not user or not hmac.compare_digest(user["digest"], candidate):
             raise WorkError("Incorrect username or password.")
+        # Separate the file encryption key from the stored password verifier.
+        self.import_key = _digest(password, b"pairwise/import/v1/" + user["salt"])
+        self.credential = self._fingerprint(user)
         self.actor, self.role = user["name"], user["role"]
+
+    @staticmethod
+    def _fingerprint(user):
+        return hashlib.sha256(user["salt"] + user["digest"]).digest()
+
+    def invalidate(self):
+        self.role = self.credential = self.import_key = None
 
     def authorized(self, db):
         if self.role == "solo":
             return not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone()
-        return bool(db.execute(
-            "SELECT 1 FROM accounts WHERE name=? AND role=?", (self.actor, self.role)
-        ).fetchone())
+        user = db.execute(
+            "SELECT salt,digest FROM accounts WHERE name=? AND role=?", (self.actor, self.role)
+        ).fetchone()
+        return bool(user and self.credential == self._fingerprint(user))
 
     @contextmanager
     def access(self, *roles, write=False):

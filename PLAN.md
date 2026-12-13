@@ -11,6 +11,8 @@ clerical_review/
   review/
     demo.py              reproducible synthetic Splink-style pairs
     ingest.py            CSV and Parquet validation, source and pair identity
+    imports.py           account-scoped encrypted last import and removal
+    resume.py            short-lived, single-use tab restoration
     clusters.py          file-scoped membership and pair-to-member mapping
     cluster_ui.py        reference comparison, batch preview and pair navigation
     batch.py             eligible pairs, score ranking and explicit match selection

@@ -4,8 +4,17 @@ from sqlite3 import Error as DatabaseError
 import streamlit as st
 
 from .database import WorkError
+from .imports import forget, has_import
+from .resume import tabs
 from .store import Decision
 from .workflow import LABELS
+
+
+def _end_session(store):
+    tabs.discard(st.session_state.get("tab_token"))
+    store.invalidate()
+    st.session_state.clear()
+    st.rerun()
 
 
 def require_login(store):
@@ -13,8 +22,10 @@ def require_login(store):
         with store.connection() as db:
             if store.authorized(db):
                 return
-        st.session_state.clear()
-        st.rerun()
+        _end_session(store)
+    if "review" in st.session_state:
+        # A page reload may have transferred this connection's lease to its successor.
+        _end_session(store)
     with st.container(horizontal_alignment="center"):
         st.space("large")
         with st.container(width=420):
@@ -86,10 +97,16 @@ def show_work():
                 st.caption("Next available skips completed pairs and locks held by other sessions.")
         with history:
             _history(review)
-        if store.role != "solo" and st.button("Sign out"):
-            store.release()
-            st.session_state.clear()
-            st.rerun()
+        if store.role != "solo":
+            if has_import(store):
+                st.caption("Forget dataset removes the copy saved for your next sign-in. "
+                           "Your open queue and decisions stay intact.")
+                if st.button("Forget dataset"):
+                    forget(store)
+                    _finish(review, "Removed the dataset saved for next sign-in")
+            if st.button("Sign out"):
+                store.release()
+                _end_session(store)
     except WorkError as error:
         st.error(str(error))
     except DatabaseError:

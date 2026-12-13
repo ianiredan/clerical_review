@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def login(browser, name):
-    page = browser.new_page(viewport={"width": 1366, "height": 860})
+    page = browser.new_context(viewport={"width": 1366, "height": 860}).new_page()
     page.set_default_timeout(10000)
     page.goto(f"http://127.0.0.1:{int(sys.argv[1])}")
     page.get_by_label("Username", exact=True).fill(name)
@@ -88,6 +88,52 @@ def team(browser):
     click(second, "previous")
     expect(second.locator("#number")).to_have_text("1")
     expect(second.locator("#lock")).to_contain_text("Locked here")
+
+    # The imported dataset belongs only to blair. A refresh keeps the current lease.
+    click(second, "import")
+    second.locator('input[type="file"]').set_input_files({
+        "name": "remember.csv", "mimeType": "text/csv",
+        "buffer": b"id_l,id_r,name_l,name_r\n001,002,Ada,Adah\n003,004,Ben,Benny\n005,006,Lee,Li\n",
+    })
+    second.get_by_role("button", name="Open queue").click()
+    expect(second.locator("#filename")).to_have_text("remember.csv")
+    click(second, "match")
+    expect(second.locator("#number")).to_have_text("2")
+    click(second, "next")
+    expect(second.locator("#number")).to_have_text("3")
+    for _ in range(2):
+        second.reload()
+        expect(second.locator("#account")).to_contain_text("blair")
+        expect(second.locator("#filename")).to_have_text("remember.csv")
+        expect(second.locator("#number")).to_have_text("3")
+        expect(second.locator("#lock")).to_contain_text("Locked here")
+        expect(second.locator("#reviewed")).to_have_text("1 reviewed")
+    # Independent tabs still require sign-in.
+    fresh = second.context.new_page()
+    fresh.goto(second.url)
+    expect(fresh.get_by_role("button", name="Sign in")).to_be_visible()
+    fresh.close()
+    click(second, "work")
+    second.get_by_role("button", name="Sign out").click()
+    expect(second.get_by_role("button", name="Sign in")).to_be_visible()
+    second.reload()
+    expect(second.get_by_role("button", name="Sign in")).to_be_visible()
+    again = login(browser, "blair")
+    expect(again.locator("#filename")).to_have_text("remember.csv")
+    expect(again.locator("#number")).to_have_text("2")
+    expect(again.locator("#reviewed")).to_have_text("1 reviewed")
+    expect(again.locator("tr.identifier td").first).to_have_text("003")
+    unrelated = login(browser, "alex")
+    expect(unrelated.locator("#filename")).to_have_text("Synthetic demo.csv")
+    click(again, "work")
+    again.get_by_role("button", name="Forget dataset").click()
+    expect(again.locator("#notice")).to_contain_text("Removed")
+    expect(again.locator("#filename")).to_have_text("remember.csv")
+    click(again, "work")
+    again.get_by_role("button", name="Sign out").click()
+    expect(again.get_by_role("button", name="Sign in")).to_be_visible()
+    reset = login(browser, "blair")
+    expect(reset.locator("#filename")).to_have_text("Synthetic demo.csv")
 
 
 if __name__ == "__main__":

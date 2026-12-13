@@ -7,15 +7,37 @@ import streamlit as st
 from .comparison import source_text
 from .database import WorkError
 from .fields import DEFAULT, FieldProfile, display_fields, load_profile
+from .resume import tabs
+from .store import SQLiteStore
 from .workflow import LABELS, Review
 
 ASSETS = Path(__file__).parent / "frontend"
+read_ticket = st.components.v2.component(
+    "pairwise.resume", js=(ASSETS / "resume.js").read_text(encoding="utf-8")
+)
 desk = st.components.v2.component(
     "pairwise.desk",
     html=(ASSETS / "desk.html").read_text(encoding="utf-8"),
     css=(ASSETS / "desk.css").read_text(encoding="utf-8"),
     js=(ASSETS / "desk.js").read_text(encoding="utf-8"),
 )
+
+
+def start_session(path):
+    state = st.session_state
+    if "store" in state:
+        return
+    result = read_ticket(key="resume", on_ticket_change=lambda: None)
+    if result.ticket is None:
+        st.stop()
+    state.store = SQLiteStore(path)
+    restored = tabs.take(result.ticket, state.store)
+    if restored:
+        state.review = restored.review
+        state.drafts = restored.drafts
+        state.only_changes = restored.only_changes
+    # Remove the bootstrap component before showing the normal login or desk layout.
+    st.rerun()
 
 
 def view(review: Review, drafts: dict, profile: FieldProfile = DEFAULT) -> dict:
@@ -117,4 +139,6 @@ def render():
         st.warning(warning)
     model = view(state.review, state.drafts, profile)
     model["onlyChanges"] = state.only_changes
+    state.tab_token = tabs.save(state.get("tab_token"), state.review, state.drafts, state.only_changes)
+    model["ticket"] = state.tab_token
     desk(key="desk", data=model, on_action_change=on_action)
