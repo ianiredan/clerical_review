@@ -1,4 +1,5 @@
 from pathlib import Path
+from shutil import copyfile
 
 import pytest
 
@@ -9,8 +10,18 @@ from review.rules import compile_rules, hint_text, nickname_hint
 
 
 @pytest.fixture(scope="module")
-def profile():
-    configured = load_profile(Path(__file__).parents[1] / "fields.toml")
+def profile(tmp_path_factory):
+    """Exercise the project settings without reading anyone's private nickname list."""
+    root = Path(__file__).parents[1]
+    workspace = tmp_path_factory.mktemp("profile")
+    copyfile(root / "fields.toml", workspace / "fields.toml")
+    (workspace / "aliases").mkdir()
+    for example in (root / "aliases").glob("*.example.csv"):
+        copyfile(example, workspace / "aliases" / example.name)
+    local = workspace / "local" / "aliases"
+    local.mkdir(parents=True)
+    (local / "extra-nicknames.csv").write_text("canonical,alias\nAlexandra,Lexa\n")
+    configured = load_profile(workspace / "fields.toml")
     assert not configured.warnings
     return configured
 

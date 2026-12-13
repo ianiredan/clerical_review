@@ -61,23 +61,28 @@ python -m streamlit run app.py
 
 The command prompts for a password twice. Give each person a different password of at least 12 characters. Usernames start with a lowercase letter and may contain lowercase letters, digits, dots, underscores and hyphens. The limit is 40 characters. The name `local` is reserved. There are no default credentials.
 
-For a local trial, open separate browser tabs for the two reviewers and the supervisor. Reviewers opening the same file receive different available pairs. Have one choose **Needs review**. As the supervisor, choose **Next referral** and follow the [supervisor instructions](../README.md#review-referrals-as-a-supervisor).
+For a local trial, open separate browser tabs for the two reviewers and the supervisor. As the supervisor, [publish a queue](../README.md#choose-or-publish-a-queue) using the synthetic [review-hints.csv](../examples/review-hints.csv). Have both reviewers choose that queue. They should receive different available pairs. Have one choose **Needs review**. As the supervisor, choose **Next referral** and follow the [supervisor instructions](../README.md#review-referrals-as-a-supervisor).
 
-Everyone who opens the same file in the same workspace can inspect its pairs, comments and history and export its decisions. Locks control editing. A reviewer can revise their own work, and a supervisor can issue or reopen a final decision.
+**Use one workspace per group allowed to see the same records.** Every signed-in account in the workspace can open every published queue, inspect comments and history and export decisions. Only supervisors can publish. A reviewer can revise their own work, and a supervisor can issue or reopen a final decision.
+
+When upgrading, have a supervisor publish each original source file once. The original bytes reconnect reviews by file digest and pair position. Check the selected identifiers before publishing. The interface does not replace a publication or edit its identifiers. Previous account uploads are never published automatically.
 
 ## Storage and recovery
 
 | Data | Where it lives and how to recover it |
 | --- | --- |
 | Decisions and comments | SQLite stores revisions, including undone decisions. Reopen the original file bytes in the same database to retrieve them. Keep a copy of the source. |
-| Last imported file | Each signed-in account can retain one encrypted upload in SQLite, including its filename, identifier choices and columns outside the comparison. A new import replaces it. Demos leave it intact. Solo mode keeps no permanent upload. |
+| Shared files | SQLite stores one encrypted upload per queue including the original filename, identifier choices and unused columns. Accounts remember just the digest of their last shared queue. Solo imports stay in memory. |
+| Workspace key | First publication creates a private key file beside the database, using its filename plus `.queues.key`. For example, `local/decisions.sqlite3.queues.key` goes with `local/decisions.sqlite3`. |
 | Tab session | A single-use token in browser tab storage lets the same running server restore a recent session. Each reload rotates the token. The process retains up to 64 tab checkpoints for up to one hour each. |
 | Locks | Each reviewer session can hold one 15-minute lock. Reloading a tab checks the lock without extending it. Closing a tab without signing out may leave its lock active until expiry. |
-| Audit history | The app records reviews, undo, supervisor decisions, reopening and lock changes in the same transaction as each change. Expiry appears when the app next clears the expired lock. |
+| Audit history | The app records publication, reviews, undo, supervisor decisions, reopening and lock changes in the same transaction as each change. Expiry appears when the app next clears the expired lock. |
 
-If tab storage is blocked, the checkpoint expires or the server restarts, sign in again. A new login restores the remembered file and looks for available work. If the upload is unreadable, import the original file again. **Work → Forget dataset** removes the saved copy from the current database. Copies in backups may remain.
+If tab storage is blocked, the checkpoint expires or the server restarts, sign in again. A new login restores the last shared queue or shows the picker. **Work → Clear queue selection** resets that preference. **Work → Remove private upload** deletes an older account-specific upload from the current database. Copies in backups may remain.
 
-The app uses salted PBKDF2 password verifiers and AES-GCM for remembered uploads, with a separate password-derived key. Resetting an account or password can make its saved import unreadable. Comments, decision history and audit details remain in plain text. Protect the database directory, backups and exports. Allow space for one upload per account.
+**Back up the database and protect the matching key separately.** Restore both on the server before reopening the workspace. When renaming the database, rename the key to match. If the key is missing or wrong, the app blocks access to the encrypted files and refuses new publications until the correct key is restored. Keep the original source files.
+
+The app uses salted PBKDF2 password verifiers and AES-GCM for uploads. The server reads the shared key using its service account. Restrict access to the directory, key, backups and exports. Anyone who obtains both the database and key can decrypt uploads. Queue names, publisher details, comments, decisions and audit events remain readable in SQLite. Allow space for all published files and legacy uploads. The prototype does not yet provide a queue removal or archival screen.
 
 SQLite triggers reject updates, deletion and replacement of audit events. Someone able to change the database schema or replace the file could bypass those controls. Before deployment with sensitive data, assess access to individual datasets, managed authentication, account revocation, login throttling, transport and storage protection, retention, backups, independent audit storage and concurrency under expected load.
 

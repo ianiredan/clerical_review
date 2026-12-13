@@ -112,6 +112,10 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   button('skip').disabled = done || (d.total - d.count === 1 && d.statusKey === 'unreviewed');
   get('#jump').disabled = d.total === 1;
   const team = d.role !== 'solo', supervisor = d.role === 'supervisor';
+  button('import').lastChild.textContent = team ? 'Queues' : 'Import';
+  button('import').title = team ? 'Choose a shared review queue' : 'Import predictions';
+  draw(button('import').querySelector('i'), team ? 'file' : 'upload');
+  get('#filename').title = d.name;
   get('#work-state').hidden = !team;
   get('.actions').hidden = get('.also').hidden = supervisor;
   get('.hint').hidden = get('.comment span').hidden = !d.editable;

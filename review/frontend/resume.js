@@ -1,4 +1,10 @@
-export default function({setStateValue, parentElement}) {
+export default function({setStateValue, parentElement, data}) {
+  if (data?.ticket) {
+    try {
+      sessionStorage.setItem('pairwise.resume:' + location.pathname, data.ticket);
+    } catch { /* The user can still sign in without tab storage. */ }
+    return;
+  }
   const host = parentElement.host ?? parentElement;
   if (host.readTicket) return;
   host.readTicket = true;

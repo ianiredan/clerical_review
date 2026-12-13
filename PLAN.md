@@ -14,9 +14,10 @@ Pairwise takes prediction or cluster files as input and returns human decisions 
 | Comparison | Shows identifiers first without highlighting. Colours and character edits distinguish agreement, disagreement and missing values. Field order, labels, linked alias lists, nicknames, numbered street hints (`1 = 1st = First`), formatting and date checks are configurable. |
 | Pair review | Supports comments, four decision actions, keyboard shortcuts, progress, direct navigation, skipping, automatic advance, revisions and undo. Match probability and weight stay hidden until requested. |
 | Cluster review | Accepts paired predictions or one row per cluster member. Counts members, flags uncertain counts and compares records against a chosen reference. Reviewers can preview and save multiple matches and non-matches together, then undo the batch as one action. |
+| Shared library | A supervisor publishes one encrypted copy and a fixed identifier selection per file. Reviewers choose a named queue and see team progress. Duplicate digests and reused names are rejected. |
 | Shared queue | Local reviewer and supervisor accounts share work automatically. Claiming a pair acquires an exclusive 15-minute lock in the same transaction. Each reviewer session holds at most one lock. Supervisors can monitor workloads without assigning pairs. |
 | Supervision and audit | Supervisors can resolve referrals, issue a final ruling on a reviewed pair and reopen a decision with a reason. The original assessment remains available. SQLite records review, lock and supervisor events alongside the changes they describe. |
-| Returning to work | A same-tab reload can restore the session, queue, current pair and active lock. On a fresh login, each account can reopen its last encrypted import with the selected identifiers. Forgetting the import preserves decisions. |
+| Returning to work | A same-tab reload can restore the session, queue, current pair and active lock. A fresh login restores the last selected shared queue. Users can clear their selection without deleting team data. |
 | Export | The CSV contains one row per reviewed pair, source identifiers, cluster columns when present, the effective decision and cleanup flag, reviewer details and any current supervisor ruling. |
 
 ## Behaviour to preserve
@@ -32,16 +33,16 @@ The application uses Python 3.11+ with pip and venv. [requirements.txt](requirem
 
 | Responsibility | Implementation |
 | --- | --- |
-| Streamlit screens and browser controls | [app.py](app.py), [ui.py](review/ui.py), [work_ui.py](review/work_ui.py), [cluster_ui.py](review/cluster_ui.py), [frontend](review/frontend/) |
+| Streamlit screens and browser controls | [app.py](app.py), [ui.py](review/ui.py), [work_ui.py](review/work_ui.py), [queue_ui.py](review/queue_ui.py), [cluster_ui.py](review/cluster_ui.py), [frontend](review/frontend/) |
 | File ingestion and synthetic examples | [ingest.py](review/ingest.py) uses pandas, DuckDB and PyArrow. [demo.py](review/demo.py) builds the pair and cluster demos. |
 | Comparison and hints | [comparison.py](review/comparison.py) uses RapidFuzz. [fields.py](review/fields.py), [rules.py](review/rules.py), [ordinals.py](review/ordinals.py) and [aliases.py](review/aliases.py) apply [fields.toml](fields.toml). |
 | Queue and cluster decisions | [workflow.py](review/workflow.py), [clusters.py](review/clusters.py), [batch.py](review/batch.py) |
 | Accounts, transactions and review history | [accounts.py](review/accounts.py), [database.py](review/database.py), [store.py](review/store.py) |
-| Encrypted imports and tab recovery | [imports.py](review/imports.py), [resume.py](review/resume.py) |
+| Encrypted imports and tab recovery | [library.py](review/library.py), [imports.py](review/imports.py), [resume.py](review/resume.py) |
 
 ## Verification baseline
 
-On 13 December 2026, **201 automated tests passed** on Python 3.13.2 with pytest. The [test suite](tests/) covers import fidelity, comparison rules, cluster membership, batch rollback, concurrent claims, stale writes, supervisor decisions, audit protections and session recovery.
+On 13 December 2026, **208 automated tests passed** on Python 3.13.2 with pytest. The [test suite](tests/) covers shared publication, queue selection, import fidelity, comparison rules, cluster membership, batch rollback, concurrent claims, stale writes, supervisor decisions, audit protections and session recovery.
 
 The separate [solo](tests/browser_smoke.py) and [team](tests/browser_team.py) browser checks exercise the rendered workflows. Run them against disposable databases using the [test instructions](docs/setup.md#run-the-tests). These checks cover functional behaviour. Sustained reviewer throughput, larger queues and production recovery still need validation.
 
@@ -57,9 +58,9 @@ Agree on typical and peak file sizes, cluster sizes and concurrent reviewer coun
 
 ### 2. Prepare for sensitive data
 
-Today, users who open the same file can inspect its reviews and export decisions. Remembered uploads are encrypted, while comments, history and audit details remain in plain text. Database administrators can bypass SQLite audit triggers. Tab recovery depends on one running process and retains up to 64 checkpoints for up to one hour.
+All workspace accounts can open published queues and export decisions. A separate workspace key protects shared uploads. Queue names, comments, history and audit details remain in plain text. Database administrators can bypass SQLite audit triggers. Tab recovery depends on one running process and retains up to 64 checkpoints for up to one hour.
 
-Define dataset and export permissions, managed sign-in, account revocation, encryption and key recovery, retention, independent audit storage, backup and restore, and monitoring. Decide how remembered imports will be decrypted when managed sign-in replaces password-derived keys.
+Define dataset and export permissions, managed sign-in, account revocation, encryption and key recovery, retention, independent audit storage, backup and restore, and monitoring. Plan queue archival and withdrawal, including handling active sessions, and test key rotation and recovery.
 
 **Acceptance check.** Demonstrate access denial across datasets, revocation during an active session, recovery from a backup and independent verification of audit history using synthetic accounts and data.
 

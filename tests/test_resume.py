@@ -7,6 +7,7 @@ import pytest
 from review.database import WorkError, create_account
 from review.imports import forget, has_import, recall, remember
 from review.ingest import ImportProblem, load_queue
+from review.library import catalog, forget_choice, last_shared, open_shared, publish
 from review.resume import TabSessions
 from review.store import SQLiteStore
 from review.workflow import Review
@@ -185,3 +186,135 @@ def test_refresh_does_not_retake_a_lock_after_expiry(accounts):
     assert resumed.review.pair.owner == "blair" and not resumed.review.editable
     with pytest.raises(WorkError):
         resumed.review.act("match")
+
+
+def test_publication_is_restricted_and_never_shares_old_uploads(accounts):
+    """A supervisor must explicitly publish, even when the reviewer knows the digest."""
+    reviewer = accounts()
+    remember(reviewer, FILE, RAW, IDS)
+    lead = accounts("lead")
+    assert not catalog(lead) and last_shared(reviewer) is None
+    with pytest.raises(WorkError, match="role"):
+        publish(reviewer, "Trial", FILE, RAW, IDS)
+    with pytest.raises(WorkError, match="unavailable"):
+        open_shared(lead, load_queue(FILE, RAW).key)
+    with pytest.raises(WorkError):
+        catalog(SQLiteStore(lead.path))
+    assert not catalog(reviewer)
+    assert recall(reviewer).identifiers == IDS
+
+
+def test_published_file_shares_identity_history_locks_and_identifiers(accounts):
+    """Reopen pre-upgrade work and share locks between independent reviewer sessions."""
+    lead, alex, blair = accounts("lead"), accounts(), accounts("blair")
+    original = Review(load_queue(FILE, RAW), alex)
+    original.act("needs_review")
+    alex.release()
+    queue = publish(lead, "Winter trial", FILE, RAW, IDS)
+    assert queue.key == original.queue.key
+    assert Review(queue, lead).pending == {0}
+    entry, = catalog(blair)
+    assert entry["reviewed"] == 1 and entry["pair_count"] == 3 and entry["publisher"] == "lead"
+    a = Review(open_shared(alex, queue.key), alex)
+    b = Review(open_shared(blair, queue.key), blair)
+    assert (a.position, b.position) == (1, 2) and a.editable and b.editable
+    assert a.queue.identifiers == b.queue.identifiers == IDS
+    assert a.queue.name == b.queue.name == "Winter trial"
+    assert a.queue.row(0)["id_l"] == "001"
+    assert lead.history(queue.key, -1)[0]["action"] == "queue_published"
+    with lead.connection() as db:
+        payload, = db.execute("SELECT payload FROM shared_queues").fetchone()
+        assert b"Amber" not in payload and FILE.encode() not in payload
+        assert db.execute("SELECT count(*) FROM last_imports").fetchone()[0] == 0
+
+
+def test_duplicate_file_or_title_cannot_replace_queue(accounts):
+    """Renaming identical bytes or changing bytes under an existing name must fail."""
+    lead = accounts("lead")
+    original = publish(lead, "Trial A", FILE, RAW, IDS)
+    with pytest.raises(WorkError, match="already published"):
+        publish(lead, "Trial B", "other.csv", RAW, ())
+    with pytest.raises(WorkError, match="name is taken"):
+        publish(lead, " trial   A ", FILE, RAW + b"\n", ())
+    with pytest.raises(ImportProblem):
+        publish(lead, "Trial C", FILE, RAW, ("bad_l",))
+    assert len(catalog(lead)) == 1
+    restored = last_shared(accounts("lead"))
+    assert restored.key == original.key and restored.identifiers == IDS
+
+
+def test_queue_choices_survive_login_and_switching_releases_old_lock(accounts):
+    """Check that the new selection belongs to one account and carries its file format."""
+    lead, alex, blair = accounts("lead"), accounts(), accounts("blair")
+    first = publish(lead, "First", FILE, RAW, IDS)
+    membership = pd.DataFrame({"cluster_id": ["A", "A", "A"], "id": ["01", "02", "03"]})
+    second = publish(lead, "Second", "group.parquet", membership.to_parquet(index=False),
+                     ("id_l", "id_r"))
+    assert last_shared(alex) is None
+    Review(open_shared(alex, first.key), alex)
+    open_shared(blair, first.key)
+    assert blair.inspect(first.key, 0).owner == "alex"
+    Review(open_shared(alex, second.key), alex)
+    assert blair.inspect(first.key, 0).owner is None
+    restored = last_shared(accounts())
+    assert restored.member_file and restored.row(1)["id_r"] == "03"
+    assert restored.identifiers == ("id_l", "id_r")
+    forget_choice(alex)
+    assert last_shared(accounts()) is None
+    assert last_shared(accounts("blair")).key == first.key
+    assert len(catalog(alex)) == 2
+
+
+def test_missing_workspace_key_and_damaged_upload_fail_safely(accounts):
+    """A key loss must not generate a new key or replace a good selection."""
+    lead, alex = accounts("lead"), accounts()
+    first = publish(lead, "First", FILE, RAW, IDS)
+    second = publish(lead, "Second", FILE, RAW + b"\n", ())
+    open_shared(alex, first.key)
+    with lead.connection(write=True) as db:
+        db.execute("UPDATE shared_queues SET payload=x'00' WHERE dataset=?", (second.key,))
+    with pytest.raises(ImportProblem, match="Cannot read"):
+        open_shared(alex, second.key)
+    assert last_shared(alex).key == first.key
+    key_path = lead.path.with_name(lead.path.name + ".queues.key")
+    key_path.rename(key_path.with_suffix(".bak"))
+    with pytest.raises(WorkError, match="workspace key"):
+        last_shared(alex)
+    with pytest.raises(WorkError, match="workspace key"):
+        publish(lead, "Third", FILE, RAW + b"\n\n", ())
+    assert not key_path.exists()
+    assert len(catalog(lead)) == 2
+
+
+def test_reload_on_queue_picker_without_a_pair(accounts):
+    """Refresh a signed-in picker without requiring a dummy queue or a lease."""
+    registry = TabSessions()
+    store = accounts()
+    token = registry.save(None, None, {}, False, store=store)
+    successor = SQLiteStore(store.path)
+    tab = registry.take(token, successor)
+    assert tab.review is None and successor.actor == "alex"
+    assert store.role is None and last_shared(successor) is None
+
+
+def test_racing_publications_share_one_audited_queue(accounts):
+    """Two tabs uploading the same file must never create competing publications."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    leads = [accounts("lead"), accounts("lead")]
+    barrier = Barrier(2)
+
+    def attempt(index):
+        barrier.wait(timeout=5)
+        try:
+            return publish(leads[index], f"Version {index}", FILE, RAW, IDS).key
+        except WorkError as error:
+            assert "already published" in str(error)
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(attempt, (0, 1)))
+    entry, = catalog(leads[0])
+    assert results.count(None) == results.count(entry["dataset"]) == 1
+    assert len(leads[0].history(entry["dataset"], -1)) == 1

@@ -5,14 +5,17 @@ import sys
 from playwright.sync_api import expect, sync_playwright
 
 
-def login(browser, name):
+def login(browser, name, *, practice=False):
     page = browser.new_context(viewport={"width": 1366, "height": 860}).new_page()
     page.set_default_timeout(10000)
     page.goto(f"http://127.0.0.1:{int(sys.argv[1])}")
     page.get_by_label("Username", exact=True).fill(name)
     page.get_by_label("Password", exact=True).fill(os.environ["TEST_PASSWORD"])
     page.get_by_role("button", name="Sign in").click()
-    expect(page.locator("#account")).to_contain_text(name)
+    if practice:
+        page.get_by_text("Practice with synthetic data", exact=True).click()
+        page.get_by_text("Load synthetic demo", exact=True).click()
+        expect(page.locator("#account")).to_contain_text(name)
     return page
 
 
@@ -21,12 +24,12 @@ def click(page, action):
 
 
 def team(browser):
-    first = login(browser, "alex")
+    first = login(browser, "alex", practice=True)
     expect(first.locator("#queue-state")).to_contain_text("Shared queue")
     expect(first.locator("#number")).to_have_text("1")
     expect(first.locator('[data-action="skip"]')).to_have_text("Next available")
     expect(first.locator("#lock")).to_contain_text("Locked here")
-    second = login(browser, "blair")
+    second = login(browser, "blair", practice=True)
     expect(second.locator("#number")).to_have_text("2")
     click(second, "previous")
     expect(second.locator("#lock")).to_contain_text("Locked by alex")
@@ -35,7 +38,7 @@ def team(browser):
     first.keyboard.press("Escape")
     first.keyboard.press("3")
     expect(first.locator("#number")).to_have_text("2")
-    lead = login(browser, "lead")
+    lead = login(browser, "lead", practice=True)
     expect(lead.locator("#status")).to_have_text("Needs review")
     expect(lead.locator("#comment")).to_have_value("Check original")
     if len(sys.argv) > 2:
@@ -62,6 +65,7 @@ def team(browser):
     # A second session claims one pair while the first is deciding a cluster.
     def demo(page):
         click(page, "import")
+        page.get_by_text("Practice with synthetic data", exact=True).click()
         page.get_by_text("Load cluster demo", exact=True).click()
         expect(page.locator("#filename")).to_have_text("Synthetic clusters.csv")
 
@@ -89,14 +93,24 @@ def team(browser):
     expect(second.locator("#number")).to_have_text("1")
     expect(second.locator("#lock")).to_contain_text("Locked here")
 
-    # The imported dataset belongs only to blair. A refresh keeps the current lease.
-    click(second, "import")
-    second.locator('input[type="file"]').set_input_files({
+    # Only the supervisor uploads. Reviewers start at a signed-in queue picker.
+    waiting = login(browser, "alex")
+    expect(waiting.get_by_text("No shared queues yet.", exact=False)).to_be_visible()
+    expect(waiting.locator('input[type="file"]')).to_have_count(0)
+    waiting.reload()
+    expect(waiting.get_by_text("No shared queues yet.", exact=False)).to_be_visible()
+    click(lead, "import")
+    lead.locator('input[type="file"]').set_input_files({
         "name": "remember.csv", "mimeType": "text/csv",
         "buffer": b"id_l,id_r,name_l,name_r\n001,002,Ada,Adah\n003,004,Ben,Benny\n005,006,Lee,Li\n",
     })
+    lead.get_by_label("Queue name", exact=True).fill("December trial")
+    lead.get_by_role("button", name="Publish queue").click()
+    expect(lead.locator("#filename")).to_have_text("December trial")
+    click(second, "import")
+    expect(second.locator('input[type="file"]')).to_have_count(0)
     second.get_by_role("button", name="Open queue").click()
-    expect(second.locator("#filename")).to_have_text("remember.csv")
+    expect(second.locator("#filename")).to_have_text("December trial")
     click(second, "match")
     expect(second.locator("#number")).to_have_text("2")
     click(second, "next")
@@ -104,7 +118,7 @@ def team(browser):
     for _ in range(2):
         second.reload()
         expect(second.locator("#account")).to_contain_text("blair")
-        expect(second.locator("#filename")).to_have_text("remember.csv")
+        expect(second.locator("#filename")).to_have_text("December trial")
         expect(second.locator("#number")).to_have_text("3")
         expect(second.locator("#lock")).to_contain_text("Locked here")
         expect(second.locator("#reviewed")).to_have_text("1 reviewed")
@@ -119,21 +133,46 @@ def team(browser):
     second.reload()
     expect(second.get_by_role("button", name="Sign in")).to_be_visible()
     again = login(browser, "blair")
-    expect(again.locator("#filename")).to_have_text("remember.csv")
+    expect(again.locator("#filename")).to_have_text("December trial")
     expect(again.locator("#number")).to_have_text("2")
     expect(again.locator("#reviewed")).to_have_text("1 reviewed")
     expect(again.locator("tr.identifier td").first).to_have_text("003")
-    unrelated = login(browser, "alex")
-    expect(unrelated.locator("#filename")).to_have_text("Synthetic demo.csv")
+    waiting.get_by_role("button", name="Refresh list").click()
+    expect(waiting.get_by_text("1 of 3 pairs reviewed", exact=True)).to_be_visible()
+    if len(sys.argv) > 2:
+        waiting.screenshot(path=sys.argv[2] + ".picker.png", full_page=True)
+    waiting.get_by_role("button", name="Open queue").click()
+    expect(waiting.locator("#number")).to_have_text("3")
+    expect(waiting.locator("tr.identifier td").first).to_have_text("005")
+    expect(waiting.locator("#lock")).to_contain_text("Locked here")
     click(again, "work")
-    again.get_by_role("button", name="Forget dataset").click()
-    expect(again.locator("#notice")).to_contain_text("Removed")
-    expect(again.locator("#filename")).to_have_text("remember.csv")
+    again.get_by_role("button", name="Clear queue selection").click()
+    expect(again.locator("#notice")).to_contain_text("Next sign-in")
+    expect(again.locator("#filename")).to_have_text("December trial")
     click(again, "work")
     again.get_by_role("button", name="Sign out").click()
     expect(again.get_by_role("button", name="Sign in")).to_be_visible()
     reset = login(browser, "blair")
-    expect(reset.locator("#filename")).to_have_text("Synthetic demo.csv")
+    expect(reset.get_by_role("button", name="Open queue")).to_be_visible()
+    expect(reset.get_by_text("1 of 3 pairs reviewed", exact=True)).to_be_visible()
+
+    # When several queues exist the reviewer must explicitly choose a named version.
+    click(lead, "import")
+    lead.get_by_text("Publish a queue", exact=True).click()
+    lead.locator('input[type="file"]').set_input_files({
+        "name": "second.csv", "mimeType": "text/csv",
+        "buffer": b"id_l,id_r,name_l,name_r\n101,102,Chris,Christine\n",
+    })
+    lead.get_by_role("button", name="Publish queue").click()
+    expect(lead.locator("#filename")).to_have_text("second.csv")
+    reset.get_by_role("button", name="Refresh list").click()
+    expect(reset.get_by_role("button", name="Open queue")).to_have_count(0)
+    reset.get_by_role("combobox").click()
+    reset.get_by_role("option", name="second.csv").click()
+    reset.get_by_role("button", name="Open queue").click()
+    expect(reset.locator("#filename")).to_have_text("second.csv")
+    expect(reset.locator("tr.identifier td").first).to_have_text("101")
+    expect(waiting.locator("#filename")).to_have_text("December trial")
 
 
 if __name__ == "__main__":

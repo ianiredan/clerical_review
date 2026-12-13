@@ -4,13 +4,30 @@ Pairwise helps you decide whether two records describe the same person. It displ
 
 Open Pairwise and sign in if prompted. If you need to run it on your own computer, follow the [setup guide](docs/setup.md). Use synthetic data for this prototype. Both built-in demos run without Splink.
 
-[Review a pair](#review-your-first-pair) · [Import a file](#open-your-own-queue) · [Review a cluster](#review-a-cluster) · [Supervise](#review-referrals-as-a-supervisor) · [Export](#export-decisions)
+[Review a pair](#review-your-first-pair) · [Choose or publish a queue](#choose-or-publish-a-queue) · [Review a cluster](#review-a-cluster) · [Supervise](#review-referrals-as-a-supervisor) · [Export](#export-decisions)
+
+## Choose or publish a queue
+
+A **pair** is two records to compare. A **queue** is the list of pairs in one file. Check the queue name at the top of the screen before saving a decision.
+
+**Reviewers** sign in, select a name under **Choose a queue** and click **Open queue**. The picker shows the publisher, publication date and team progress. Pairwise opens the next available pair. If your queue is missing, click **Refresh list** or ask your supervisor to publish it. Use **Queues** in the toolbar to switch. Save your work first, as switching releases your lock and clears unsaved comments.
+
+**Supervisors** publish a file once for the whole workspace. All signed-in accounts in that workspace can view its records, comments and history and export decisions.
+
+1. Open **Publish a queue** on the sign-in landing page or choose **Queues → Publish a queue** from the review screen.
+2. Upload a CSV or Parquet file and give it a clear, non-sensitive name, such as `December trial v2`.
+3. Check **Record identifiers** for each side, for example `unique_id_l` and `unique_id_r`. For a cluster membership table, select the keys once. These choices apply to every reviewer and export.
+4. Choose **Publish queue**. Tell reviewers the queue name. They can start without a copy of the file or an individual assignment.
+
+Identical files share one history even when renamed. Pairwise rejects duplicate uploads and reused queue names. Publish a changed file under a new name. To continue work from an older installation, publish the exact original file once. Previous private uploads stay private.
+
+**Solo users** choose **Import**, select the file and identifiers, then choose **Open queue**. Keep the original file to resume later. See [file examples and column requirements](docs/files.md).
 
 ## Review your first pair
 
-A **pair** is two records to compare. A **queue** is the list of pairs in one file. Check the filename at the top of the screen before saving anything.
+For practice, use **Import** in solo mode or **Queues → Practice with synthetic data** in team mode.
 
-1. Choose **Import → Load synthetic demo**. To see the example below, choose **Go to pair** and enter `1`.
+1. Choose **Load synthetic demo**. To see the example below, choose **Go to pair** and enter `1`.
 2. Compare the first name and date of birth. Both agree. The highlighted K in MacKenzie is lowercase in Mackenzie. Only Record A has a middle name.
 3. Turn on **Differences only** to focus on discrepancies. Turn it off again to see the agreements. Choose **Match scores → Show** if you want to see the model’s probability and weight. Both are hidden by default.
 4. To practise a referral, find an unreviewed demo pair, enter a comment in **Reviewer comments** and choose **Needs review**. Comments are optional.
@@ -42,19 +59,11 @@ Selected record identifiers stay at the top without colouring, even with **Diffe
 
 All four decisions count towards file progress. To skip a pair without recording a decision, press `N`.
 
-## Open your own queue
-
-1. Choose **Import** and select a CSV or Parquet file. Pairwise accepts Splink prediction pairs or a table with one row per cluster member.
-2. Under **Record identifiers**, select the keys that uniquely identify each source record. For example, choose `unique_id_l` on the left and `unique_id_r` on the right. These keys help Pairwise recognise repeated records and link your export back to the source.
-3. Choose **Open queue**. In a team, everyone opens the same file. Pairwise automatically gives each reviewer an available pair. Progress covers the whole file.
-
-Keep the original file. Renaming it preserves your review history, but reordering or resaving the rows can create a different queue. See [file examples and column requirements](docs/files.md).
-
 ## Review a cluster
 
 A **cluster** groups records that may belong together. If the two records on screen make up the whole cluster, you’ll see a small count. For larger groups, look for the blue record count and **View cluster**.
 
-Try **Import → Load cluster demo → View cluster C-001**. The labels R1, R2 and so on identify records within this cluster. **Compare against** changes the reference column while keeping those labels fixed.
+Try **Load cluster demo → View cluster C-001** from the practice options. The labels R1, R2 and so on identify records within this cluster. **Compare against** changes the reference column while keeping those labels fixed.
 
 1. In **Cluster decision**, tick every matching pair. You can tick several if either source contains duplicates.
 2. Optionally choose **Show scores → Select highest** to add the strongest candidate. Check the evidence before saving. If the top score is tied, unavailable or already reviewed, choose manually.
@@ -86,8 +95,9 @@ In team mode, only one reviewer can edit a pair at a time. The lock lasts 15 min
 ### Resume after a break
 
 - **Reload the same tab** to return to your current pair and any active lock. The app can restore a [recent session](docs/setup.md#storage-and-recovery) for up to one hour. Save first, as unsent comments and open dialog selections can be lost.
-- **Work → Sign out** releases your lock. At your next sign-in, Pairwise opens your last imported file with your identifier choices and finds available work. A demo opens if you have no remembered file.
-- **Work → Forget dataset** removes the encrypted copy saved for your account. The open queue, decisions and history remain. In solo mode, reopen the original file after a restart.
+- **Work → Sign out** releases your lock. Your next sign-in opens your last shared queue and finds available work. Practising with a demo leaves this selection intact.
+- **Work → Clear queue selection** brings the queue picker back at your next sign-in. Everyone keeps access to the shared queue and its history.
+- **Work → Remove private upload** is available if you have an older private copy. It removes only that copy from the current database.
 
 ## Review referrals as a supervisor
 

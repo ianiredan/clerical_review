@@ -2,7 +2,7 @@
 
 # Import and export files
 
-Use **Import** to open a UTF-8 CSV with a header or a Parquet file. The upload limit is 100 MB. Use flat columns with a single value per cell. Wide tables and compressed files can use considerably more memory when opened.
+Use **Import** in solo mode or **Publish a queue** as a supervisor to open a UTF-8 CSV with a header or a Parquet file. The upload limit is 100 MB. Use flat columns with a single value per cell. Wide tables and compressed files can use considerably more memory when opened.
 
 Choose the layout that matches your work. **Prediction pairs** let you specify exactly which records to compare and provide Splink scores. **Cluster members** let you start from a list of records grouped by cluster ID.
 

@@ -44,6 +44,18 @@ CREATE TABLE IF NOT EXISTS last_imports (
     actor TEXT PRIMARY KEY REFERENCES accounts(name) ON DELETE CASCADE,
     payload BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS shared_queues (
+    dataset TEXT PRIMARY KEY,
+    title TEXT NOT NULL, title_key TEXT NOT NULL UNIQUE,
+    publisher TEXT NOT NULL REFERENCES accounts(name),
+    published_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    pair_count INTEGER NOT NULL CHECK(pair_count > 0),
+    key_digest BLOB NOT NULL, payload BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS queue_choices (
+    actor TEXT PRIMARY KEY REFERENCES accounts(name) ON DELETE CASCADE,
+    dataset TEXT NOT NULL REFERENCES shared_queues(dataset) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS assignments (
     dataset TEXT NOT NULL, position INTEGER NOT NULL CHECK(position >= 0),
     assignee TEXT NOT NULL REFERENCES accounts(name), PRIMARY KEY(dataset, position)

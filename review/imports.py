@@ -1,4 +1,4 @@
-"""One encrypted original import per authenticated account, independent of decisions."""
+"""Encrypted source files and compatibility with legacy per-account uploads."""
 import json
 import secrets
 
@@ -9,44 +9,52 @@ from .database import WorkError
 from .ingest import ImportProblem, load_queue
 
 
+def seal_upload(key: bytes, identity: str, name: str, raw: bytes, identifiers: tuple[str, ...]) -> bytes:
+    """Bind the original bytes and parsing choices to their account or queue digest."""
+    metadata = json.dumps([name, identifiers]).encode()
+    nonce = secrets.token_bytes(12)
+    return nonce + AESGCM(key).encrypt(nonce, metadata + b"\n" + raw, identity.encode())
+
+
+def read_upload(key: bytes, identity: str, payload: bytes):
+    """Authenticate the complete upload before inspecting its filename or source rows."""
+    plaintext = AESGCM(key).decrypt(payload[:12], payload[12:], identity.encode())
+    metadata, raw = plaintext.split(b"\n", 1)
+    name, identifiers = json.loads(metadata)
+    return load_queue(name, raw, tuple(identifiers))
+
+
 def remember(store, name: str, raw: bytes, identifiers: tuple[str, ...]):
     """Keep the original bytes so the file digest and CSV/Parquet representations survive."""
     if not store.import_key:
         raise WorkError("Sign in to remember an import.")
-    metadata = json.dumps([name, identifiers]).encode()
-    nonce = secrets.token_bytes(12)
-    encrypted = AESGCM(store.import_key).encrypt(
-        nonce, metadata + b"\n" + raw, store.actor.encode()
-    )
+    payload = seal_upload(store.import_key, store.actor, name, raw, identifiers)
     with store.access("reviewer", "supervisor", write=True) as db:
         db.execute("""INSERT INTO last_imports(actor, payload) VALUES (?, ?)
                       ON CONFLICT(actor) DO UPDATE SET payload=excluded.payload""",
-                   (store.actor, nonce + encrypted))
+                   (store.actor, payload))
 
 
 def recall(store):
+    """Read a legacy upload for its owner without publishing it."""
     with store.access("reviewer", "supervisor") as db:
         row = db.execute("SELECT payload FROM last_imports WHERE actor=?", (store.actor,)).fetchone()
     if not row:
         return None
-    payload = row["payload"]
     try:
-        plaintext = AESGCM(store.import_key).decrypt(
-            payload[:12], payload[12:], store.actor.encode()
-        )
-        metadata, raw = plaintext.split(b"\n", 1)
-        name, identifiers = json.loads(metadata)
-        return load_queue(name, raw, tuple(identifiers))
+        return read_upload(store.import_key, store.actor, row["payload"])
     except (InvalidTag, ValueError, TypeError, ImportProblem) as error:
         raise ImportProblem("Could not restore your last dataset. Use Import to reopen the "
                             "original file. Your saved reviews are still in the database.") from error
 
 
 def has_import(store):
+    """Check for an older private copy without decrypting source rows."""
     with store.access("reviewer", "supervisor") as db:
         return bool(db.execute("SELECT 1 FROM last_imports WHERE actor=?", (store.actor,)).fetchone())
 
 
 def forget(store):
+    """Remove only this user’s private upload, preserving all review history."""
     with store.access("reviewer", "supervisor", write=True) as db:
         db.execute("DELETE FROM last_imports WHERE actor=?", (store.actor,))

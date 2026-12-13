@@ -32,12 +32,19 @@ def start_session(path):
         st.stop()
     state.store = SQLiteStore(path)
     restored = tabs.take(result.ticket, state.store)
-    if restored:
+    if restored and restored.review:
         state.review = restored.review
         state.drafts = restored.drafts
         state.only_changes = restored.only_changes
     # Remove the bootstrap component before showing the normal login or desk layout.
     st.rerun()
+
+
+def remember_picker():
+    """Use the same one-use tab handoff while the queue selection page is open."""
+    state = st.session_state
+    state.tab_token = tabs.save(state.get("tab_token"), None, {}, False, store=state.store)
+    read_ticket(key="picker_ticket", data={"ticket": state.tab_token})
 
 
 def view(review: Review, drafts: dict, profile: FieldProfile = DEFAULT) -> dict:

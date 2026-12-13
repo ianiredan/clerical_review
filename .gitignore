@@ -13,3 +13,4 @@ local/
 !aliases/cities.example.csv
 !aliases/street-types.example.csv
 !examples/review-hints.csv
+*.queues.key

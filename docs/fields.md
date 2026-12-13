@@ -68,6 +68,8 @@ Roberta,Bobby
 | `nickname_file = "local/aliases/names.csv"` | Only direct pairs qualify for **Known nickname**. Robert and Bob qualify. Rob and Bob do not qualify through Robert alone. |
 | `abbreviation_file = "aliases/street-types.example.csv"` | Group members such as Avenue and Ave receive **Equivalent abbreviation**. |
 
+If your settings enable `nickname_file = "local/aliases/extra-nicknames.csv"`, supply that file on the server or comment out the line until you have a list. An unavailable file produces a warning. The built-in nickname check still runs when enabled.
+
 Set `detect_nicknames = false` to use only your own nickname file. Alias lookups ignore case and preserve punctuation and whitespace. One spelling can belong to multiple groups without combining them. For small lists, inline groups such as `aliases = [["Robert", "Rob", "Bob"]]` also work.
 
 Paths can be relative to `fields.toml`, absolute, local `file://` URLs or direct HTTPS links. For example, set `alias_file = "https://intranet.example.org/review/cities.csv"` under both `[fields.city]` and `[fields.municipality]` to share a list. The app server must be able to read the file. Use trusted locations and keep credentials out of the configuration.

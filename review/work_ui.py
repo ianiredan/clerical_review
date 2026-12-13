@@ -5,6 +5,7 @@ import streamlit as st
 
 from .database import WorkError
 from .imports import forget, has_import
+from .library import forget_choice
 from .resume import tabs
 from .store import Decision
 from .workflow import LABELS
@@ -41,6 +42,13 @@ def require_login(store):
                     else:
                         st.rerun()
     st.stop()
+
+
+def sign_out(store):
+    """Release the current pair and discard the tab checkpoint before signing out."""
+    if st.button("Sign out"):
+        store.release()
+        _end_session(store)
 
 
 def _finish(review, notice):
@@ -98,15 +106,18 @@ def show_work():
         with history:
             _history(review)
         if store.role != "solo":
+            st.caption("Your last shared queue reopens at sign-in. Clear the selection to "
+                       "choose a queue next time. This leaves all team data intact.")
+            if st.button("Clear queue selection"):
+                forget_choice(store)
+                _finish(review, "Next sign-in will show the queue list")
             if has_import(store):
-                st.caption("Forget dataset removes the copy saved for your next sign-in. "
-                           "Your open queue and decisions stay intact.")
-                if st.button("Forget dataset"):
+                st.caption("An older private upload is still stored for your account. "
+                           "Removing it leaves shared queues and reviews intact.")
+                if st.button("Remove private upload"):
                     forget(store)
-                    _finish(review, "Removed the dataset saved for next sign-in")
-            if st.button("Sign out"):
-                store.release()
-                _end_session(store)
+                    _finish(review, "Removed your private upload")
+            sign_out(store)
     except WorkError as error:
         st.error(str(error))
     except DatabaseError:
