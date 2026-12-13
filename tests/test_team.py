@@ -315,3 +315,44 @@ def test_stale_undo_cannot_reverse_another_tabs_save(team):
     assert lead.reviewed(queue.key) == {0, 2}
     second.act("undo")
     assert lead.reviewed(queue.key) == {0}
+
+
+def test_cluster_lock_conflict_rollback_then_skip_locked_pair(team):
+    from review.demo import cluster_demo
+
+    lead, alex, blair, _ = team
+    queue = cluster_demo()
+    review = Review(queue, alex)
+    cluster = review.membership.cluster("C-001")
+    plan = review.preview_cluster(cluster)
+    assert blair.open_pair(queue.key, 2).mine
+    with pytest.raises(WorkError, match="Nothing saved"):
+        review.decide_cluster(plan, [0], False, {})
+    assert not lead.reviewed(queue.key) and alex.inspect(queue.key, 0).mine
+    plan = review.preview_cluster(cluster)
+    assert set(plan.eligible) == {0, 1}
+    review.decide_cluster(plan, [0], False, {})
+    assert lead.reviewed(queue.key) == {0, 1}
+    assert review.position == 3 and review.editable and blair.inspect(queue.key, 2).mine
+    lead.adjudicate(queue.key, 0, FINAL, lead.inspect(queue.key, 0).version)
+    with pytest.raises(WorkError):
+        review.act("undo")
+    assert lead.reviewed(queue.key) == {0, 1}
+    assert lead.current(queue.key, 0) == FINAL
+    lead.reopen(queue.key, 0, "Correction", lead.inspect(queue.key, 0).version)
+    review.act("undo")
+    assert not lead.reviewed(queue.key) and alex.inspect(queue.key, 0).mine
+
+
+def test_cluster_expiry_and_supervisor_permissions(team):
+    from review.demo import cluster_demo
+
+    lead, alex, _, now = team
+    queue = cluster_demo()
+    for store in (lead, alex):
+        review = Review(queue, store)
+        plan = review.preview_cluster(review.membership.cluster("C-001"))
+        now[0] += LEASE_SECONDS
+        with pytest.raises(WorkError):
+            review.decide_cluster(plan, [0], False, {})
+        assert not lead.reviewed(queue.key)

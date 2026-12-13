@@ -6,6 +6,7 @@ const icons = {
   left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6',
   skip: 'M5 5v14l11-7zM19 5v14',
   undo: 'M4 4v7h7M4 11a8 8 0 1 1 2 7',
+  group: 'M12 21v-2a5 5 0 0 0-10 0v2M10.5 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M22 21v-2a5 5 0 0 0-7-4.6M15 4.3a3.5 3.5 0 1 1 0 6.4',
   person: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2c0-6 16-6 16 0v2',
   check: 'M5 12l5 5L20 6', cross: 'M6 6l12 12M18 6 6 18',
   clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
@@ -99,7 +100,9 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   set('#reviewed', d.count.toLocaleString() + ' reviewed');
   set('#remaining', (d.total - d.count).toLocaleString() + ' remaining');
   set('#notice', (done ? 'Review complete. ' : '') + d.notice);
-  button('undo').disabled = !d.canUndo;
+  button('undo').disabled = !d.undoSize;
+  button('undo').lastChild.textContent = d.undoSize > 1 ? 'Undo ' + d.undoSize : 'Undo';
+  button('undo').title = d.undoSize > 1 ? 'Undo all ' + d.undoSize + ' cluster decisions (U)' : 'Undo last decision (U)';
   button('export').disabled = !d.count;
   button('previous').disabled = d.number === 1;
   button('next').disabled = d.number === d.total;
@@ -187,11 +190,33 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   const links = get('#cluster-links');
   links.hidden = !d.clusters.length;
   links.replaceChildren();
-  for (const id of d.clusters) {
-    const open = document.createElement('button');
-    open.textContent = 'View cluster ' + id;
-    open.onclick = () => send('cluster', null, id);
-    links.append(open);
+  for (const {label, size, uncertain, partial} of d.clusters) {
+    const row = document.createElement('div');
+    const large = size > 2;
+    row.className = large ? 'cluster-summary expanded' : 'cluster-summary';
+    const canOpen = large || (partial && size === 2);
+    const name = document.createElement(canOpen ? 'button' : 'span');
+    name.textContent = (large ? 'View cluster ' : 'Cluster ') + label;
+    if (canOpen) {
+      name.onclick = () => send('cluster', null, label);
+      if (!large) name.title = 'View the other record in this cluster';
+    }
+    const count = document.createElement('strong');
+    count.className = 'cluster-size';
+    if (large) {
+      const icon = document.createElement('i');
+      draw(icon, 'group');
+      count.append(icon);
+    }
+    const unit = uncertain ? (size === 1 ? 'entry' : 'entries') : (size === 1 ? 'record' : 'records');
+    count.append(size.toLocaleString() + ' ' + unit);
+    row.append(name, count);
+    if (large || uncertain) {
+      const context = document.createElement('span');
+      context.textContent = uncertain ? 'Check record IDs · distinct count uncertain' : 'Multiple potential matches';
+      row.append(context);
+    }
+    links.append(row);
   }
   const jump = get('#jump-dialog'), destination = get('#destination');
   destination.max = d.total;

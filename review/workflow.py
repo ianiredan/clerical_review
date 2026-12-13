@@ -3,7 +3,9 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from .clusters import Membership
+from .batch import Batch, internal_positions
+from .clusters import Cluster, Membership
+from .database import WorkError
 from .comparison import source_text
 from .ingest import Queue
 from .store import Decision, Pair, Repository
@@ -20,6 +22,7 @@ class Review:
     pair: Pair = field(init=False)
     pending: set[int] = field(init=False, default_factory=set)
     undo_target: int = field(init=False)
+    undo_size: int = field(init=False)
     position: int = 0
     notice: str = ""
     version: int = 0
@@ -39,7 +42,7 @@ class Review:
     def _progress(self):
         key = self.queue.key
         self.reviewed = self.store.reviewed(key)
-        self.undo_target = self.store.last_save(key)
+        self.undo_target, self.undo_size = self.store.last_action(key)
         if self.store.role != "solo":
             self.pending = self.store.pending(key, len(self.queue))
 
@@ -72,6 +75,30 @@ class Review:
             return self._open(candidate)
         self._open(self.position)
 
+    def preview_cluster(self, cluster: Cluster) -> Batch:
+        if cluster.label not in self.membership.labels(self.position):
+            raise WorkError("Open the cluster from a pair in this queue.")
+        key = self.queue.key
+        pairs = self.store.inspect_many(key, internal_positions(cluster))
+        return Batch(key, cluster.label, self.position, pairs)
+
+    def decide_cluster(self, batch: Batch, matches: list[int], none: bool, drafts: dict):
+        if (batch.key != self.queue.key or batch.origin != self.position
+                or batch.label not in self.membership.labels(self.position)
+                or set(batch.pairs) != {pos for pos in self.membership.positions[batch.label]
+                                        if self.membership.sides[pos] == (batch.label, batch.label)}):
+            raise WorkError("The queue changed. Reopen the cluster.")
+        decisions = batch.decisions(matches, none, drafts)
+        self.store.save_batch(batch.key, batch.label, decisions, batch.pairs)
+        for pos in decisions:
+            drafts.pop(pos, None)
+        count = sum(d.determination == "match" for d in decisions.values())
+        other = len(decisions) - count
+        self.notice = (f"Cluster saved · {count} {'match' if count == 1 else 'matches'} · "
+                       f"{other} {'non-match' if other == 1 else 'non-matches'}")
+        self.version += 1
+        self._advance(self.position)
+
     def act(self, action: str, comment: str = "", cleanup: bool = False,
             *, pair_number: int | None = None):
         self.notice = ""
@@ -89,12 +116,14 @@ class Review:
             self.notice = f"Saved pair {self.position + 1}"
             self._advance(self.position)
         elif action == "undo":
+            size = self.undo_size
             previous = self.store.undo(key, self.undo_target)
             if previous is not None:
                 self.position = previous
                 self.pair = self.store.inspect(key, previous)
                 self._progress()
-                self.notice = f"Undid pair {previous + 1}"
+                self.notice = (f"Undid {size} cluster decisions" if size > 1
+                               else f"Undid pair {previous + 1}")
             else:
                 self.notice = "No review to undo"
         elif action == "release":

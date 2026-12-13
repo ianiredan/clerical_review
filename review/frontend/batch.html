@@ -1,0 +1,20 @@
+<section aria-label="Cluster decision">
+  <header>
+    <strong>Cluster decision</strong>
+    <span id="ranking"></span>
+    <button id="highest" hidden>Select highest</button>
+    <button id="scores" aria-pressed="false">Show scores</button>
+  </header>
+  <p id="guide">Select every matching pair. All other available pairs will be saved as non-matches.</p>
+  <div class="scroll">
+    <table aria-label="Candidate decisions">
+      <thead><tr><th>Match</th><th>Candidate pair</th><th class="score">Probability</th><th class="score">Weight</th><th>Decision</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <footer>
+    <label><input id="none" type="checkbox">No matches among available pairs</label>
+    <span id="summary" role="status"></span>
+    <button id="save" disabled>Save cluster</button>
+  </footer>
+</section>

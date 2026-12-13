@@ -26,6 +26,7 @@ def smoke(page, port, screenshot):
     pair = page.locator("#number")
     expect(pair).to_have_text("1", timeout=15000)
     expect(page.locator("tbody tr")).to_have_count(14)
+    expect(page.locator("#cluster-links")).to_be_hidden()
     first = page.locator("tbody tr").first
     expect(first).to_have_class("identifier")
     expect(first.locator("th")).to_have_text("Unique ID")
@@ -173,6 +174,10 @@ def smoke(page, port, screenshot):
     page.locator('[data-action="import"]').click()
     page.get_by_text("Load cluster demo", exact=True).click()
     expect(page.locator("#filename")).to_have_text("Synthetic clusters.csv")
+    expect(page.locator(".cluster-size")).to_have_text("4 records")
+    expect(page.get_by_text("Multiple potential matches", exact=True)).to_be_visible()
+    if screenshot:
+        page.screenshot(path=str(Path(screenshot).with_name("size.png")), full_page=True)
     page.locator("#comment").fill("Draft on first")
     page.get_by_text("View cluster C-001", exact=True).click()
     grid = page.locator(".cluster-grid")
@@ -183,9 +188,11 @@ def smoke(page, port, screenshot):
         page.screenshot(path=str(Path(screenshot).with_name("cluster.png")))
     page.keyboard.press("1")
     expect(page.locator("#reviewed")).to_have_text("0 reviewed")
+    page.get_by_label("Match pair 2", exact=True).check()
     page.get_by_role("combobox", name="Compare against").click()
     page.get_by_role("option", name="R3 · North · 0206").click()
     expect(grid.locator('thead th').nth(1)).to_contain_text("R3 · Reference")
+    expect(page.get_by_label("Match pair 2", exact=True)).to_be_checked()
     page.get_by_role("combobox", name="Review pair").click()
     page.get_by_role("option", name="Pair 2 · R1 ↔ R3 · Unreviewed").click()
     page.get_by_text("Open pair", exact=True).click()
@@ -207,6 +214,7 @@ def smoke(page, port, screenshot):
     expect(page.get_by_text("Cluster members detected.", exact=False)).to_be_visible()
     page.get_by_text("Open queue", exact=True).click()
     expect(page.locator("#total")).to_have_text("2")
+    expect(page.locator(".cluster-size")).to_have_text("3 records")
     page.get_by_text("View cluster 001", exact=True).click()
     expect(grid.locator('thead th')).to_have_count(4)
     page.keyboard.press("Escape")
@@ -220,11 +228,19 @@ def smoke(page, port, screenshot):
     })
     page.get_by_text("Open queue", exact=True).click()
     expect(page.locator("#cluster-links button")).to_have_count(2)
-    page.get_by_text("View cluster 02", exact=True).click()
+    expect(page.locator(".cluster-size")).to_have_text(["2 records", "2 records"])
+    page.get_by_text("Cluster 02", exact=True).click()
     expect(grid.locator("tbody tr").first.locator("td")).to_have_text(["B", "D"])
     page.keyboard.press("Escape")
     expect(grid).to_be_hidden()
     expect(pair).to_have_text("1")
+    page.locator('[data-action="next"]').click()
+    expect(pair).to_have_text("2")
+    expect(page.locator(".cluster-size")).to_have_text("2 records")
+    expect(page.locator("#cluster-links button")).to_have_count(0)
+    expect(page.get_by_text("Multiple potential matches", exact=True)).to_be_hidden()
+    if screenshot:
+        page.screenshot(path=str(Path(screenshot).with_name("two.png")), full_page=True)
 
     page.locator('[data-action="import"]').click()
     page.locator('input[type="file"]').set_input_files({
@@ -251,6 +267,53 @@ def smoke(page, port, screenshot):
     page.locator('[data-action="next"]').click()
     expect(pair).to_have_text("2")
     expect(page.locator(".field-hint")).to_have_count(0)
+
+    # A non-leading winner plus an exceptional second match, saved and undone together.
+    page.locator('[data-action="import"]').click()
+    page.locator('input[type="file"]').set_input_files({
+        "name": "batch.csv", "mimeType": "text/csv",
+        "buffer": (b"cluster_id,id_l,id_r,name_l,name_r,match_probability,match_weight\n"
+                   b"A,01,02,Lee,Li,0.31,-1.1\nA,01,03,Lee,Lee,0.99,6.6\n"
+                   b"A,01,04,Lee,Lea,0.88,2.8\nB,08,09,Sam,Samm,0.75,1.6\n"),
+    })
+    page.get_by_text("Open queue", exact=True).click()
+    expect(page.locator("#filename")).to_have_text("batch.csv")
+    page.locator("#comment").fill("Note for this pair")
+    page.locator("#also").check()
+    page.get_by_text("View cluster A", exact=True).click()
+    planner = page.get_by_role("region", name="Cluster decision")
+    expect(planner.locator("#save")).to_be_disabled()
+    expect(planner.get_by_text("0.99", exact=True)).to_be_hidden()
+    planner.get_by_text("Show scores", exact=True).click()
+    expect(planner.locator("tbody tr").first).to_contain_text("Pair 2")
+    expect(planner.locator("tbody tr").first).to_contain_text("6.6")
+    planner.get_by_text("Select highest", exact=True).click()
+    expect(planner.get_by_label("Match pair 2")).to_be_checked()
+    planner.get_by_label("Match pair 3").check()
+    expect(planner.locator("#summary")).to_have_text("2 matches · 1 non-match")
+    if screenshot:
+        page.screenshot(path=str(Path(screenshot).with_name("batch.png")))
+    planner.get_by_text("Save 3 decisions", exact=True).click()
+    expect(grid).to_be_hidden()
+    expect(pair).to_have_text("4")
+    expect(page.locator("#reviewed")).to_have_text("3 reviewed")
+    expect(page.locator('[data-action="undo"]')).to_have_text("Undo 3")
+    page.locator('[data-action="previous"]').click()
+    expect(page.locator("#status")).to_have_text("Match")
+    page.locator('[data-action="previous"]').click()
+    expect(pair).to_have_text("2")
+    expect(page.locator("#status")).to_have_text("Match")
+    page.locator('[data-action="previous"]').click()
+    expect(page.locator("#status")).to_have_text("Non-match + cleanup")
+    expect(page.locator("#comment")).to_have_value("Note for this pair")
+    page.keyboard.press("u")
+    expect(page.locator("#reviewed")).to_have_text("0 reviewed")
+    page.get_by_text("View cluster A", exact=True).click()
+    planner.get_by_label("No matches among available pairs").check()
+    expect(planner.locator("#summary")).to_have_text("0 matches · 3 non-matches")
+    planner.get_by_text("Save 3 decisions", exact=True).click()
+    expect(pair).to_have_text("4")
+
 
 
 if __name__ == "__main__":

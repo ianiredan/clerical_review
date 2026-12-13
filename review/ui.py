@@ -41,12 +41,12 @@ def view(review: Review, drafts: dict, profile: FieldProfile = DEFAULT) -> dict:
     return {
         "role": review.store.role, "actor": review.store.actor,
         "owner": pair.owner, "expires": pair.expires,
-        "canUndo": bool(review.undo_target), "editable": review.editable, "pending": len(review.pending),
+        "undoSize": review.undo_size, "editable": review.editable, "pending": len(review.pending),
         "reviewer": pair.reviewer, "supervisor": pair.supervisor,
         "original": LABELS.get(original.determination, "Manual cleanup") if original else "",
         "reason": pair.final.comment if pair.final else "",
         "name": queue.name, "key": queue.key, "version": review.version,
-        "clusters": review.membership.labels(review.position),
+        "clusters": review.membership.summaries(review.position),
         "number": review.position + 1, "total": len(queue),
         "count": len(review.reviewed), "notice": review.notice,
         "status": status, "statusKey": status_key,
@@ -73,6 +73,7 @@ def on_action():
     if action == "cluster":
         label = event.get("cluster")
         if label in review.membership.labels(pos):
+            state.pop("batch_error", None)
             state.cluster_label = label
             state.modal = "cluster"
         review.version += 1

@@ -111,8 +111,13 @@ class Database:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with self.connection() as db:
             db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
-            if "actor" not in {r["name"] for r in db.execute("PRAGMA table_info(revisions)")}:
+            columns = {r["name"] for r in db.execute("PRAGMA table_info(revisions)")}
+            if "actor" not in columns:
                 db.execute("ALTER TABLE revisions ADD COLUMN actor TEXT NOT NULL DEFAULT 'local'")
+            if "batch_id" not in columns:
+                db.execute("ALTER TABLE revisions ADD COLUMN batch_id TEXT")
+            db.execute("""CREATE INDEX IF NOT EXISTS batch_history ON revisions(batch_id)
+                          WHERE batch_id IS NOT NULL""")
             if db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
                 self.role = None
 

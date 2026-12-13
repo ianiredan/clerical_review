@@ -12,7 +12,8 @@ clerical_review/
     demo.py              reproducible synthetic Splink-style pairs
     ingest.py            CSV and Parquet validation, source and pair identity
     clusters.py          file-scoped membership and pair-to-member mapping
-    cluster_ui.py        reference comparison, paging and pair navigation
+    cluster_ui.py        reference comparison, batch preview and pair navigation
+    batch.py             eligible pairs, score ranking and explicit match selection
     comparison.py        default labels, exact agreement and character edits
     fields.py            field settings and ordered presentation
     aliases.py           linked CSV loading and alias group index
@@ -42,7 +43,7 @@ clerical_review/
 
 ## Multi-record review
 
-Group explicit pair endpoints by supplied cluster IDs, resolving repeated records using source and selected keys. Support native member rows by generating stable first-member comparisons. Keep cluster inspection read-only and preserve existing pair decision identity. Test cross-cluster pairs, missing and conflicting keys, source collisions, native member order, navigation, export and undo.
+Group explicit pair endpoints by supplied cluster IDs, resolving repeated records using source and selected keys. Support native member rows by generating stable first-member comparisons. Preserve pair identity across cluster decisions. Preview selected matches and remaining non-matches, skip protected pairs and save or undo the group atomically. Test cross-cluster pairs, missing and conflicting keys, source collisions, native member order, navigation, export and undo.
 
 ## Shared review
 

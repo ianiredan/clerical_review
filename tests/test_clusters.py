@@ -147,3 +147,45 @@ def test_demo_cluster_has_no_score_or_cluster_comparison_fields():
     assert len(queue) == 5 and len(Membership(queue).positions) == 2
     assert fields[0]["status"] == "identifier"
     assert all(f["label"] != "Cluster id" for f in fields)
+
+
+def test_summary_counts_members_not_pairs_and_reuses_count(monkeypatch):
+    raw = (b"cluster_id,id_l,id_r\n"
+           b"A,1,2\nA,2,3\nA,3,1\nA,1,2\nB,7,8\nB,8,7\n,1,9\n")
+    index = Membership(load_queue("predictions.csv", raw))
+    assert index.summaries(0) == [
+        {"label": "A", "size": 3, "uncertain": False, "partial": False}
+    ]
+    assert index.summaries(4)[0]["size"] == 2
+    assert index.summaries(6) == []
+    monkeypatch.setattr(index, "cluster", lambda label: pytest.fail("recounted group"))
+    assert index.summaries(3) == index.summaries(0)
+
+
+def test_summary_is_scoped_to_each_side_and_source():
+    raw = (b"cluster_id_l,cluster_id_r,source_dataset_l,source_dataset_r,id_l,id_r\n"
+           b"A,B,North,South,1,1\nA,A,North,South,1,1\nA,A,North,North,1,2\n")
+    index = Membership(load_queue("links.csv", raw))
+    assert index.summaries(0) == [
+        {"label": "A", "size": 3, "uncertain": False, "partial": True},
+        {"label": "B", "size": 1, "uncertain": False, "partial": True},
+    ]
+    assert not index.summaries(1)[0]["partial"]
+
+
+def test_summary_counts_native_rows_even_if_identical():
+    raw = b"cluster_id,name\nX,Sam\nY,Lee\nX,Sam\nX,Sam\nY,Lee\n"
+    index = Membership(load_queue("members.csv", raw))
+    for pos, expected in enumerate([3, 3, 2]):
+        summary, = index.summaries(pos)
+        assert summary["size"] == expected == len(index.cluster(summary["label"]).members)
+        assert not summary["uncertain"]
+
+
+@pytest.mark.parametrize("second", [b"1,,3,Alex,Al\n", b"1,1,3,Alexa,Al\n"])
+def test_summary_marks_incomplete_or_conflicting_keys(second):
+    raw = b"cluster_id,id_l,id_r,name_l,name_r\n1,1,2,Alex,Alec\n" + second
+    index = Membership(load_queue("pairs.csv", raw))
+    summary, = index.summaries(0)
+    assert summary["size"] == len(index.cluster("1").members) == 4
+    assert summary["uncertain"]

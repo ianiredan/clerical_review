@@ -14,12 +14,15 @@ FIELDS = (
 )
 
 
-def demo_queue() -> Queue:
-    # Enrich only the built-in demo after hashing so its saved reviews still load.
-    queue = load_queue("Synthetic demo.csv", demo_csv())
+def _demo_scores(queue: Queue) -> Queue:
+    # Enrich only built-in demos after hashing so saved reviews still load.
     probabilities = queue.rows["match_probability"].astype(float)
     queue.rows["match_weight"] = [f"{log2(p / (1 - p)):.5f}" for p in probabilities]
     return queue
+
+
+def demo_queue() -> Queue:
+    return _demo_scores(load_queue("Synthetic demo.csv", demo_csv()))
 
 
 def demo_csv(count: int = 120) -> bytes:
@@ -81,4 +84,6 @@ C-002,North,0035,Silva,Gabriel,,1965-09-08,,801,Cedar Ridge,Alder Bay,Z1K 2R5,Ac
 C-002,Central,0035,Da Silva,Gabe,,1965-09-08,,801,Cedar Ridge,Alderbay,Z1K 2R5,Inactive
 C-002,Central,0318,Silva,Gabriel,Lee,1965-09-08,4,808,Cedar Ridge,Alder Bay,Z1K 2R5,Active
 """
-    return load_queue("Synthetic clusters.csv", data.encode("utf-8"))
+    queue = load_queue("Synthetic clusters.csv", data.encode("utf-8"))
+    queue.rows["match_probability"] = ["0.972", "0.913", "0.084", "0.967", "0.124"]
+    return _demo_scores(queue)

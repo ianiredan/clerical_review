@@ -108,4 +108,5 @@ elif modal == "export":
     export_file()
 elif modal == "cluster":
     profile = state.get("field_profile", DEFAULT)
-    show_cluster(state.review.membership.cluster(state.cluster_label, profile), profile)
+    cluster = state.review.membership.cluster(state.cluster_label, profile)
+    show_cluster(cluster, profile, state.review.preview_cluster(cluster))

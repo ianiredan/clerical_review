@@ -65,13 +65,28 @@ unique_id_l,unique_id_r,surname_l,surname_r,unit_l,unit_r,match_probability
 
 ## Compare cluster members
 
-Select **Import → Load cluster demo** and open **View cluster C-001**. This separate example has seven invented records across two clusters. It leaves your original demo history intact.
+Select **Import → Load cluster demo** and open **View cluster C-001**. This separate example has seven invented records across two clusters and synthetic scores. Try **Show scores → Select highest**, then add a second matching pair. It leaves your original demo history intact.
+
+The comparison header shows the number of records in each cluster in the imported file. A two-record cluster already shown in full has a quiet size label and no **View cluster** button. Three or more records get a blue count badge and a **Multiple potential matches** prompt. For a pair spanning different clusters, a small linked cluster ID gives access to the other member of a two-record group.
+
+Counts follow the same membership rules as the cluster view. For prediction files with incomplete or conflicting identifiers, **entries** counts the displayed columns and flags the uncertainty. Select stable record identifiers on both sides when importing to distinguish repeated records from separate members.
 
 ![Four synthetic records compared against a reference](docs/cluster.png)
 
 **Compare against** moves the selected member into the reference column. Each other column shows agreement, missing values, character differences and configured hints relative to that reference. Keys stay first and unformatted. Larger groups page through eight comparison columns at a time. R1, R2 and so on are local display numbers within this cluster.
 
-**Review pair** lists queue positions, the corresponding member numbers, and each pair's review status. Select **Open pair** to return to the regular decision screen. The cluster view is read-only. Changing the reference neither creates a decision nor changes the pair being reviewed. The reference can be any member, but decisions apply only to pairs in the queue. Undo, progress and comments remain pair-specific.
+**Review pair** lists queue positions, the corresponding member numbers and each pair's review status. **Open pair** returns to the main desk to decide or revise a single pair. Switching the reference only changes the comparison. The pair numbers and R labels in the decision list stay fixed.
+
+### Decide a cluster in one pass
+
+1. Open **View cluster**. Check the matching pairs in **Cluster decision**. Each row names the two records using the same R numbers as the comparison below. Select multiple rows for duplicate matches on either side. For example, if R1 matches both R2 and R3, check both pairs.
+2. Optionally choose **Show scores** to see match probability and weight. Ranking uses probability if present and valid for every internal pair, otherwise weight if complete. **Select highest** adds the unique top pair to your selections. A tie, an incomplete ranking or an unavailable top pair requires manual selection. Review the evidence before accepting a suggestion. The app never saves a decision based on score alone.
+3. Check the preview. Selected rows become **Match** and every other available row becomes **Non-match**. If none qualify, explicitly choose **No matches among available pairs**. A saved match is preserved if you use this option to close out the remaining pairs. For uncertain cases, leave without saving and use **Open pair** to record **Needs review** separately.
+4. Choose **Save … decisions** once. The app retains each pair's draft comment and cleanup flag, writes one decision per pair, then advances to the next available pair. Non-matches leave the unreviewed queue and remain available in exports and history. Closing the dialog or choosing **Open pair** discards unsaved cluster selections.
+
+The batch covers only existing queue pairs with both records inside the selected cluster. Cross-cluster pairs, previous decisions, supervisor rulings and pairs locked in other sessions are excluded. You can see which internal rows are protected. A cluster with one row per member uses the generated anchor pairs described below. No extra links are inferred. Supervisors continue to adjudicate reviewed pairs individually.
+
+Saving and undoing a cluster each use a single transaction. If a decision or lock changes during review, the batch is rejected. Choose **Refresh cluster** to clear your selection and load the latest preview. Each saved pair has its own audit event linked by a common batch ID. **Undo 3**, for example, reverses the entire three-pair save. If a later lock or final decision protects any member of that save, the entire undo is blocked.
 
 ### Prediction pairs with cluster IDs
 
@@ -85,7 +100,7 @@ C-01,002,003,Alec,Alexis
 
 The two pairs above give three members. Select complete, stable record keys for both sides. Membership is scoped to the file and exact cluster ID. Within a cluster, repeated occurrences with the same source dataset, selected key values and displayed fields share one column. Missing keys and conflicting versions stay separate, with a notice. Include paired `source_dataset` columns when IDs can repeat across sources. With no source fields, the keys share one namespace.
 
-A pair spanning two clusters offers both views. Only the members of the selected cluster appear. **Outside** marks the other endpoint in the pair picker. The app does not infer memberships from match scores or saved decisions.
+A pair spanning two clusters shows both counts. Only the members of the selected cluster appear. **Outside** marks the other endpoint in the pair picker. The app does not infer memberships from match scores or saved decisions.
 
 ### One row per member
 
@@ -98,7 +113,7 @@ C-01,Central,002,Alec,Chen
 C-01,North,003,Alexis,Cheng
 ```
 
-The first row in each cluster becomes its anchor. Each additional row creates one review pair against that anchor. The example yields two pairs, 001 with 002 and 001 with 003. Every input member remains distinct, even if values repeat. The queue follows the file order of the additional rows. Singletons and blank cluster IDs produce no review pairs. No match scores are assigned to generated pairs. To review a different set of pairings, import those explicit prediction pairs instead.
+The first row in each cluster becomes its anchor. Each additional row creates one review pair against that anchor. The example yields two pairs, 001 with 002 and 001 with 003. Every input member remains distinct, even if values repeat. The queue follows the file order of the additional rows. Singletons and blank cluster IDs produce no review pairs. The importer leaves scores blank for generated pairs. To review a different set of pairings, import those explicit prediction pairs instead.
 
 ## Configure fields and review hints
 
@@ -192,7 +207,7 @@ Use **Also flag decision for cleanup** with 1, 2 or 3 to record both in one step
 | ← / → | Previous / next in queue order, including saved rows |
 | G | **Go to pair** by its one-based number in the queue. Press Enter to jump or Esc to cancel |
 | N or S | **Next unreviewed** in solo mode, **Next available** for reviewers or **Next referral** for supervisors |
-| U | Undo your latest active save in this file and return to that pair, including across restarts |
+| U | Undo your latest single or cluster save in this file, including across restarts |
 | C / Esc | Focus / leave comments. Decision shortcuts pause while typing |
 | D | Toggle differences only |
 | ? | Open the keyboard reference |

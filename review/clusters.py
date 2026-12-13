@@ -33,6 +33,7 @@ class Membership:
 
     def __init__(self, queue: Queue):
         self.queue = queue
+        self._sizes: dict[str, tuple[int, bool]] = {}
         self.positions: dict[str, list[int]] = {}
         self.sides: list[tuple[str | None, str | None]] = []
         columns = queue.cluster_columns
@@ -53,6 +54,26 @@ class Membership:
         if not self.sides:
             return ()
         return tuple(dict.fromkeys(label for label in self.sides[position] if label is not None))
+
+    def _size(self, label: str) -> tuple[int, bool]:
+        """Count members once per group, retaining only the count and key quality flag."""
+        if self.queue.member_file:
+            # Native pairs each add one row to the shared anchor.
+            return len(self.positions[label]) + 1, False
+        if label not in self._sizes:
+            group = self.cluster(label)
+            self._sizes[label] = (len(group.members), group.incomplete_keys or group.conflicting_keys)
+        return self._sizes[label]
+
+    def summaries(self, position: int) -> list[dict]:
+        summaries = []
+        for label in self.labels(position):
+            size, uncertain = self._size(label)
+            # A pair crossing cluster boundaries shows only one member of each group.
+            partial = self.sides[position].count(label) == 1
+            summaries.append({"label": label, "size": size, "uncertain": uncertain,
+                              "partial": partial})
+        return summaries
 
     def cluster(self, label: str, profile: FieldProfile = DEFAULT) -> Cluster:
         fields = tuple(layout(self.queue, profile))

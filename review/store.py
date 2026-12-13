@@ -1,6 +1,7 @@
 """Pair state, session leases and audited SQLite commands."""
 from dataclasses import asdict, dataclass
-from typing import Protocol
+from typing import Iterable, Protocol
+from uuid import uuid4
 
 from .database import Database, WorkError
 
@@ -27,6 +28,10 @@ class Pair:
     expires: float | None
 
     @property
+    def available(self):
+        return not self.effective and (not self.owner or self.mine)
+
+    @property
     def effective(self):
         return self.final or self.original
 
@@ -41,7 +46,10 @@ class Repository(Protocol):
     def open_pair(self, key: str, pos: int, *, edit: bool = False) -> Pair: ...
     def inspect(self, key: str, pos: int) -> Pair: ...
     def save(self, key: str, pos: int, decision: Decision, expected: int) -> None: ...
-    def last_save(self, key: str) -> int: ...
+    def inspect_many(self, key: str, positions: Iterable[int]) -> dict[int, Pair]: ...
+    def save_batch(self, key: str, label: str, decisions: dict[int, Decision],
+                   snapshot: dict[int, Pair]) -> None: ...
+    def last_action(self, key: str) -> tuple[int, int]: ...
     def undo(self, key: str, expected: int) -> int | None: ...
     def release(self) -> None: ...
     def results(self, key: str) -> list[dict]: ...
@@ -124,6 +132,10 @@ class SQLiteStore(Database):
         with self.access() as db:
             return self._pair(db, key, pos)
 
+    def inspect_many(self, key, positions):
+        with self.access() as db:
+            return {pos: self._pair(db, key, pos) for pos in positions}
+
     def current(self, key, position):
         return self.inspect(key, position).effective
 
@@ -174,46 +186,87 @@ class SQLiteStore(Database):
                 raise WorkError("No active lock for this tab. Refresh and check the pair before saving.")
             if expected is not None:
                 _check(pair, expected)
-            revision = db.execute(
-                """INSERT INTO revisions(dataset, position, determination, cleanup, comment, actor)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (key, position, decision.determination, decision.cleanup, decision.comment, self.actor),
-            ).lastrowid
-            self.log(db, key, position, "review_saved", revision=revision, **asdict(decision))
+            self._record(db, key, position, decision)
             self._release(db)
 
-    def last_save(self, key):
+    def _record(self, db, key, pos, decision, **context):
+        revision = db.execute(
+            """INSERT INTO revisions(dataset,position,determination,cleanup,comment,actor,batch_id)
+               VALUES (?,?,?,?,?,?,?)""",
+            (key, pos, decision.determination, decision.cleanup, decision.comment,
+             self.actor, context.get("batch_id")),
+        ).lastrowid
+        self.log(db, key, pos, "review_saved", revision=revision, **asdict(decision), **context)
+
+    def save_batch(self, key, label, decisions, snapshot):
+        """Lock the database only for the write. Validate the entire preview before saving."""
+        if not decisions or not decisions.keys() <= snapshot.keys():
+            raise WorkError("The cluster selection changed. Reopen the cluster.")
+        with self.access("solo", "reviewer", write=True) as db:
+            for pos, previous in snapshot.items():
+                pair = self._pair(db, key, pos)
+                if pair != previous:
+                    raise WorkError(f"Pair {pos+1} changed or its lock expired. Nothing saved. "
+                                    "Refresh the cluster and check the latest decisions.")
+                available = pair.available
+                if available != (pos in decisions) or (
+                    available and decisions[pos].determination not in ("match", "non_match")
+                ):
+                    raise WorkError("The cluster selection changed. Nothing saved.")
+            batch_id = uuid4().hex
+            for pos, decision in decisions.items():
+                self._release(db, expired=(key, pos))
+                self._record(db, key, pos, decision, batch_id=batch_id, cluster=label)
+            self._release(db)
+
+    def _latest(self, db, key):
+        return db.execute(
+            """SELECT id, position, batch_id FROM revisions
+               WHERE dataset=? AND actor=? AND undone_at IS NULL ORDER BY id DESC LIMIT 1""",
+            (key, self.actor),
+        ).fetchone()
+
+    def last_action(self, key):
         with self.access() as db:
-            return db.execute(
-                """SELECT coalesce(max(id),0) FROM revisions
-                   WHERE dataset=? AND actor=? AND undone_at IS NULL""", (key, self.actor),
-            ).fetchone()[0]
+            last = self._latest(db, key)
+            if not last:
+                return 0, 0
+            size = 1
+            if last["batch_id"]:
+                size = db.execute("SELECT count(*) FROM revisions WHERE batch_id=?",
+                                  (last["batch_id"],)).fetchone()[0]
+            return last["id"], size
 
     def undo(self, key, expected=None):
         with self.access("solo", "reviewer", write=True) as db:
-            last = db.execute(
-                """SELECT id, position FROM revisions
-                   WHERE dataset=? AND actor=? AND undone_at IS NULL ORDER BY id DESC LIMIT 1""",
-                (key, self.actor),
-            ).fetchone()
+            last = self._latest(db, key)
             if expected is not None and expected != (last["id"] if last else 0):
                 raise WorkError("Your review history changed in another tab. Check before undoing.")
             if not last:
                 return None
-            pos = last["position"]
-            pair = self._pair(db, key, pos)
-            if (pair.final or (pair.owner and not pair.mine)
-                    or pair.revision != last["id"]):
-                raise WorkError("Your last review is locked, finalized or superseded.")
-            self._release(db, expired=(key, pos))
-            db.execute("UPDATE revisions SET undone_at=CURRENT_TIMESTAMP WHERE id=?", (last["id"],))
-            prior = _review(db, key, pos)
-            self.log(db, key, pos, "review_undone", revision=last["id"],
-                     restored=prior and prior["id"])
+            rows = [last]
+            context = {}
+            if last["batch_id"]:
+                rows = db.execute(
+                    """SELECT id, position FROM revisions WHERE batch_id=? AND dataset=?
+                       AND actor=? ORDER BY id""", (last["batch_id"], key, self.actor),
+                ).fetchall()
+                context = {"batch_id": last["batch_id"]}
+            for row in rows:
+                pair = self._pair(db, key, row["position"])
+                if pair.final or (pair.owner and not pair.mine) or pair.revision != row["id"]:
+                    raise WorkError("Your last review is locked, finalized or superseded.")
+            for row in rows:
+                pos = row["position"]
+                self._release(db, expired=(key, pos))
+                db.execute("UPDATE revisions SET undone_at=CURRENT_TIMESTAMP WHERE id=?", (row["id"],))
+                prior = _review(db, key, pos)
+                self.log(db, key, pos, "review_undone", revision=row["id"],
+                         restored=prior and prior["id"], **context)
+            first = rows[0]["position"]
             if self.role == "reviewer":
-                # Release the old tab lock and reclaim any newly unreviewed pair atomically.
-                self._open(db, key, pos)
-            return pos
+                self._open(db, key, first)
+            return first
 
     def workload(self, key):
         with self.access("supervisor") as db:
