@@ -4,7 +4,7 @@ order = ["first_name", "surname", "unit_number", "std_street_number", "std_stree
 [fields.first_name]
 detect_nicknames = true
 alias_file = "aliases/names.example.csv"
-# nickname_file = "local/aliases/extra-nicknames.csv"
+nickname_file = "local/aliases/extra-nicknames.csv"
 detect_initials = true
 detect_phonetic_similarity = true
 
@@ -34,11 +34,11 @@ alias_file = "aliases/cities.example.csv"
 # detect_spelling_variants = true
 # detect_phonetic_similarity = true
 
-# [fields.date_of_birth]
-# label = "Birth date"
-# date_format = "%Y-%m-%d"
-# detect_digit_transposition = true
-# detect_year_difference = true
+[fields.date_of_birth]
+label = "Birth date"
+date_format = "%Y-%m-%d"
+detect_digit_transposition = true
+detect_year_difference = true
 
 # [fields.identification_number]
 # detect_digit_transposition = true
