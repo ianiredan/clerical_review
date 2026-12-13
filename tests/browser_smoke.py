@@ -245,15 +245,12 @@ def smoke(page, port, screenshot):
     page.locator('[data-action="import"]').click()
     page.locator('input[type="file"]').set_input_files({
         "name": "hints.csv", "mimeType": "text/csv",
-        "buffer": (b"cluster_id,id,first_name,street_name,city\n"
-                   b"A,001,Robert,West Twenty-first,Westhaven\n"
-                   b"A,002,Bob,West 21st,West Haven\n"
-                   b"A,003,William,East 21st,Alder Bay\n"),
+        "buffer": (Path(__file__).parents[1] / "examples/review-hints.csv").read_bytes(),
     })
     page.get_by_text("Open queue", exact=True).click()
     expect(page.locator("#filename")).to_have_text("hints.csv")
     expect(page.locator(".field-hint")).to_have_text(
-        ["Known nickname", "Equivalent ordinal", "Known alias"])
+        ["Known nickname", "21 = 21st = Twenty-first", "Known alias"])
     expect(page.locator("tbody tr.different")).to_have_count(3)
     expect(page.locator("tbody mark").first).to_be_visible()
     page.locator("#filter").check()
@@ -261,12 +258,22 @@ def smoke(page, port, screenshot):
     expect(page.locator("#reviewed")).to_have_text("0 reviewed")
     page.get_by_text("View cluster A", exact=True).click()
     expect(grid.locator("td.different small")).to_have_text(
-        ["Known nickname", "Equivalent ordinal", "Known alias"])
+        ["Known nickname", "21 = 21st = Twenty-first", "Known alias"])
     page.keyboard.press("Escape")
     expect(grid).to_be_hidden()
     page.locator('[data-action="next"]').click()
     expect(pair).to_have_text("2")
     expect(page.locator(".field-hint")).to_have_count(0)
+
+    # Cluster B compares plain digits, a suffixed ordinal and a written name.
+    for number in ("3", "4"):
+        page.locator('[data-action="next"]').click()
+        expect(pair).to_have_text(number)
+    expect(page.locator(".field-hint")).to_have_text("1 = 1st = First")
+    page.get_by_text("View cluster B", exact=True).click()
+    expect(grid.locator("td.different small")).to_have_text(["1 = 1st = First"] * 2)
+    page.keyboard.press("Escape")
+    expect(grid).to_be_hidden()
 
     # A non-leading winner plus an exceptional second match, saved and undone together.
     page.locator('[data-action="import"]').click()

@@ -2,7 +2,9 @@
 
 # Configure fields and review hints
 
-To see how hints work, import [review-hints.csv](../examples/review-hints.csv). The first pair compares Robert with Bob, West Twenty-first with West 21st, and Westhaven with West Haven. The supplied settings show **Known nickname**, **Equivalent ordinal** and **Known alias**. Open cluster A to see the same checks across three records.
+To see how hints work, import [review-hints.csv](../examples/review-hints.csv). The first pair compares Robert with Bob, West Twenty-first with West 21st, and Westhaven with West Haven. The supplied settings show **Known nickname**, **21 = 21st = Twenty-first** and **Known alias**. Open cluster A to see the same checks across three records.
+
+Go to pair 4 and open cluster B to compare `1`, `1st` and `First`. Each pairing shows **1 = 1st = First**. The rest of the street name must agree apart from case. For example, `West First` and `West 1` qualify. `East First` and `West 1` do not.
 
 A hint explains a possible relationship between different values. The row stays yellow and retains its character highlights. Hints leave the source, scores, decisions and exports unchanged. They apply only to comparison fields with two different, nonempty values.
 
@@ -31,7 +33,7 @@ Save your current decision and refresh the page to load changes. An invalid conf
 
 ## Choose checks for each field
 
-The supplied configuration checks first and middle names for nicknames and aliases. First names also get initial and phonetic checks. Both street name fields use ordinal checks, and `street_name` also checks punctuation. City, municipality and street type use linked lists.
+The supplied configuration checks first and middle names for nicknames and aliases. First names also get initial and phonetic checks. `street_name` and `std_street_name` use ordinal checks, and `street_name` also checks punctuation. City, municipality and street type use linked lists.
 
 | Setting | What the reviewer sees |
 | --- | --- |
@@ -39,7 +41,7 @@ The supplied configuration checks first and middle names for nicknames and alias
 | `detect_initials = true` | An initial, optionally followed by a period, agrees with the start of a longer name. |
 | `detect_phonetic_similarity = true` | Alphabetic names of at least three characters share a nonempty Metaphone code. |
 | `detect_spelling_variants = true` | Alphabetic names of at least five characters start with the same letter and differ by one edit. |
-| `normalize_ordinals = true` | English street ordinals from 1 to 999 agree as words, ordinal numbers or plain numbers. The rest of the street name must agree ignoring case. |
+| `normalize_ordinals = true` | Shows the plain number, suffixed ordinal and English ordinal word for streets 1 through 999. Incorrect suffixes such as `11st` do not qualify. |
 | `ignore_spacing = true` or `ignore_punctuation = true` | Removing whitespace alone or punctuation alone explains the difference. Each check runs independently. |
 | `date_format` | Two valid dates in the same year may have swapped months and days. |
 | `detect_year_difference = true` | With a configured date format, the month and day agree and the years differ by one. |

@@ -27,7 +27,7 @@ A **pair** is two records to compare. A **queue** is the list of pairs in one fi
 | Red | One record has a value and the other is blank. |
 | Grey | Both values are missing. |
 
-Selected record identifiers stay at the top without colouring, even with **Differences only** on. Hints such as **Known nickname** or **Equivalent ordinal** explain possible differences. The original text and comparison colours stay visible.
+Selected record identifiers stay at the top without colouring, even with **Differences only** on. Hints such as **Known nickname** or **1 = 1st = First** explain possible differences. The original text and comparison colours stay visible.
 
 ### Choose a decision
 

@@ -12,9 +12,11 @@ class AliasIndex:
     """Index membership, keeping groups separate when an alias is ambiguous."""
 
     def __init__(self):
+        """Map each spelling to the groups that explicitly list it."""
         self.groups: dict[str, set[str]] = {}
 
     def add(self, group: str, value: str):
+        """Record a spelling without merging groups that share the same alias."""
         self.groups.setdefault(value.casefold(), set()).add(group)
 
     def directly_linked(self, left: str, right: str) -> bool:
@@ -23,12 +25,14 @@ class AliasIndex:
         return a != b and (a in self.groups.get(b, ()) or b in self.groups.get(a, ()))
 
     def matches(self, left: str, right: str) -> bool:
+        """Check whether two distinct spellings belong to a common group."""
         a, b = left.casefold(), right.casefold()
         return a != b and a in self.groups and not self.groups[a].isdisjoint(self.groups.get(b, ()))
 
 
 @contextmanager
 def _open_csv(link: str, directory: Path):
+    """Open a UTF-8 alias list from HTTPS, a local file URL or a filesystem path."""
     # Links come only from the server's fields.toml, never from an uploaded pair.
     if link.lower().startswith("https://"):
         with urlopen(link, timeout=10) as response:
@@ -49,6 +53,7 @@ def _open_csv(link: str, directory: Path):
 
 
 def load_aliases(link: str, directory: Path) -> AliasIndex:
+    """Validate CSV headings and rows and index each group by its canonical name."""
     index = AliasIndex()
     try:
         with _open_csv(link, directory) as stream:

@@ -18,6 +18,7 @@ class FieldProfile:
     warnings: tuple[str, ...] = ()
 
     def label(self, name: str) -> str:
+        """Look up the configured label or derive one from the source column name."""
         return self.labels.get(name, field_label(name))
 
 
@@ -25,6 +26,7 @@ DEFAULT = FieldProfile()
 
 
 def load_profile(path: Path) -> FieldProfile:
+    """Read field settings and compile checks, reporting unavailable alias files."""
     if not path.exists():
         return DEFAULT
     with path.open("rb") as stream:
@@ -106,11 +108,13 @@ def layout(queue: Queue, profile: FieldProfile = DEFAULT):
 
 
 def compare_field(field: Field, left, right, profile: FieldProfile) -> dict:
+    """Keep keys unformatted and attach advisory hints to differing values only."""
     if field.name is None:
         return asdict(Comparison(field.label, "identifier", source_text(left), source_text(right), []))
     result = compare(field.name, left, right)
     row = asdict(result)
     row["label"] = field.label
+    # Hints explain differences without changing colours or character highlights.
     if result.status == "different":
         message = hint_text(profile.rules.get(field.name, ()), result.left, result.right)
         if message:
@@ -119,5 +123,6 @@ def compare_field(field: Field, left, right, profile: FieldProfile) -> dict:
 
 
 def display_fields(queue: Queue, record: dict, profile: FieldProfile = DEFAULT):
+    """Yield the current pair in display order with the configured field checks."""
     for field in layout(queue, profile):
         yield compare_field(field, record.get(field.left), record.get(field.right), profile)

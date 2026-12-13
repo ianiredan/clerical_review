@@ -15,19 +15,43 @@ def profile():
     return configured
 
 
-@pytest.mark.parametrize("word,number", [
-    ("First", "1ST"), ("Third", "3rd"), ("East Fifth Ave", "EAST 5 AVE"),
-    ("twelfth", "12TH"), ("TWENTIETH", "20th"),
-    ("West Twenty-First", "West 21st"), ("Thirty second", "32ND"),
-    ("Fiftieth", "50th"), ("Ninety-Ninth St", "99th St"),
-    ("One Hundredth", "100th"), ("One hundred and eleventh", "111th"),
-    ("Two Hundred Twenty-Third", "223rd"), ("9", "9th"),
+@pytest.mark.parametrize("left,right,expected", [
+    ("First", "1ST", "1 = 1st = First"),
+    ("Third", "3rd", "3 = 3rd = Third"),
+    ("East Fifth Ave", "EAST 5 AVE", "5 = 5th = Fifth"),
+    ("twelfth", "12TH", "12 = 12th = Twelfth"),
+    ("TWENTIETH", "20th", "20 = 20th = Twentieth"),
+    ("West Twenty-First", "West 21st", "21 = 21st = Twenty-first"),
+    ("Thirty second", "32ND", "32 = 32nd = Thirty-second"),
+    ("Fiftieth", "50th", "50 = 50th = Fiftieth"),
+    ("Ninety-Ninth St", "99th St", "99 = 99th = Ninety-ninth"),
+    ("One Hundredth", "100th", "100 = 100th = One hundredth"),
+    ("One hundred and eleventh", "111th", "111 = 111th = One hundred and eleventh"),
+    ("Two Hundred Twenty-Third", "223rd", "223 = 223rd = Two hundred and twenty-third"),
+    ("9", "9th", "9 = 9th = Ninth"),
+    ("999", "999th", "999 = 999th = Nine hundred and ninety-ninth"),
+    ("123 First St", "123 1 St", "1 = 1st = First"),
+    ("First & Second", "1 & 2nd", "1 = 1st = First · 2 = 2nd = Second"),
 ])
-def test_equivalent_ordinal_in_either_direction(word, number):
-    assert ordinal_hint(word, number) == ordinal_hint(number, word) == "Equivalent ordinal"
+def test_equivalent_ordinal_in_either_direction(left, right, expected):
+    """Show a stable explanation for each changed street number."""
+    assert ordinal_hint(left, right) == ordinal_hint(right, left) == expected
+
+
+@pytest.mark.parametrize("name", ["street_name", "std_street_name"])
+@pytest.mark.parametrize("a,b", [("1", "First"), ("1st", "First"), ("1", "1st")])
+def test_street_forms_are_advisory(profile, name, a, b):
+    """Verify every pairing in the supplied profile without rewriting either cell."""
+    field = Field("Street", name + "_l", name + "_r", name)
+    for left, right in ((a, b), (b, a)):
+        row = compare_field(field, left, right, profile)
+        assert row["hint"] == "1 = 1st = First"
+        assert (row["left"], row["right"]) == (left, right)
+        assert row["status"] == "different" and row["edits"]
 
 
 @pytest.mark.parametrize("a,b", [
+    ("0th", "0"), ("1000", "1000th"), ("1", "1st 2"), ("1", "1A"),
     ("Third", "4th"), ("Third", "3th"), ("11st", "Eleventh"), ("112nd", "112"),
     ("Firstwood", "1stwood"), ("West Third", "East 3rd"),
     ("Twenty-first", "22nd"), ("Third Avenue", "3rd Street"),
@@ -63,7 +87,7 @@ def test_active_profile_hints_are_field_specific_and_advisory(profile):
     assert "Known alias" in fields["First name"]["hint"].split(" · ")
     assert fields["City"]["hint"] == "Known alias"
     assert fields["Street type"]["hint"] == "Equivalent abbreviation"
-    assert fields["Std street name"]["hint"] == "Equivalent ordinal"
+    assert fields["Std street name"]["hint"] == "3 = 3rd = Third"
     assert "hint" not in fields["Surname"]
     assert all(f["status"] == "different" and f["edits"] for f in fields.values() if "hint" in f)
     assert queue.row(0) == record

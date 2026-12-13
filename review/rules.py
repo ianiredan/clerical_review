@@ -33,20 +33,24 @@ def alias_rule(groups: list[list[str]]) -> Hint:
 
 
 def alias_hint(index: AliasIndex, message: str) -> Hint:
+    """Build a field check using direct nickname links or shared alias groups."""
     matches = index.directly_linked if message == NICKNAME else index.matches
 
     def check(left: str, right: str) -> str | None:
+        """Return the configured label when the two values are linked."""
         return message if matches(left, right) else None
     return check
 
 
 @cache
 def _nickname_pairs() -> frozenset[tuple[str, str]]:
+    """Cache direct name and nickname pairs from the offline dictionary."""
     return frozenset((a.casefold(), b.casefold()) for a, relation, b in name_triplets()
                      if relation == "has_nickname")
 
 
 def nickname_hint(left: str, right: str) -> str | None:
+    """Check both directions without inferring links from a shared nickname."""
     a, b = left.casefold(), right.casefold()
     pairs = _nickname_pairs()
     if a != b and ((a, b) in pairs or (b, a) in pairs):
@@ -55,6 +59,7 @@ def nickname_hint(left: str, right: str) -> str | None:
 
 
 def initial_hint(left: str, right: str) -> str | None:
+    """Compare a single initial, optionally followed by a period, with a longer name."""
     short, long = sorted((left, right), key=len)
     initial = short.removesuffix(".")
     if (len(initial) == 1 and initial.isalpha() and len(long) > 1 and long[1].isalpha()
@@ -64,6 +69,7 @@ def initial_hint(left: str, right: str) -> str | None:
 
 
 def phonetic_hint(left: str, right: str) -> str | None:
+    """Flag distinct alphabetic names that share a nonempty Metaphone code."""
     if (min(len(left), len(right)) >= 3 and left.isalpha() and right.isalpha()
             and left.casefold() != right.casefold()):
         code = metaphone(left)
@@ -73,6 +79,7 @@ def phonetic_hint(left: str, right: str) -> str | None:
 
 
 def spelling_hint(left: str, right: str) -> str | None:
+    """Flag a single edit between longer names with the same first letter."""
     a, b = left.casefold(), right.casefold()
     if (min(len(a), len(b)) >= 5 and a.isalpha() and b.isalpha() and a[0] == b[0]
             and Levenshtein.distance(a, b, score_cutoff=1) == 1):
@@ -81,10 +88,13 @@ def spelling_hint(left: str, right: str) -> str | None:
 
 
 def formatting_rule(ignored: Callable[[str], bool]) -> Hint:
+    """Build a check that ignores only the configured class of characters."""
     def clean(value: str) -> str:
+        """Produce a temporary comparison string without changing the source value."""
         return "".join(c for c in value if not ignored(c))
 
     def check(left: str, right: str) -> str | None:
+        """Require matching nonempty text after removing the selected characters."""
         a, b = clean(left), clean(right)
         if a and a == b and left != right:
             return "Formatting difference only"
@@ -93,9 +103,11 @@ def formatting_rule(ignored: Callable[[str], bool]) -> Hint:
 
 
 def adjacent_swap(a: str, b: str) -> bool:
+    """Check whether swapping one adjacent pair of digits explains every difference."""
     if len(a) != len(b):
         return False
     for i, (x, y) in enumerate(zip(a, b)):
+        # The first mismatch fixes the only possible swap position.
         if x != y:
             return (x.isdecimal() and y.isdecimal() and a[i:i+2] == b[i:i+2][::-1]
                     and a[i+2:] == b[i+2:])
@@ -103,6 +115,7 @@ def adjacent_swap(a: str, b: str) -> bool:
 
 
 def digit_hint(left: str, right: str) -> str | None:
+    """Describe an adjacent digit swap for the review table."""
     return "Adjacent digit transposition" if adjacent_swap(left, right) else None
 
 
@@ -112,6 +125,7 @@ def date_rule(fmt: str, *, digits=False, years=False) -> Hint:
         raise ValueError("unsupported date_format (see README for supported formats)")
 
     def check(left: str, right: str) -> str | None:
+        """Check valid dates for calendar swaps before testing digit edits."""
         try:
             a, b = (datetime.strptime(value, fmt).date() for value in (left, right))
         except ValueError:
@@ -170,6 +184,7 @@ def compile_rules(settings: dict) -> list[Hint]:
 
 
 def hint_text(checks: tuple[Hint, ...], left: str, right: str) -> str:
+    """Combine distinct hints in rule order, preferring a nickname over a generic alias."""
     messages = dict.fromkeys(filter(None, (check(left, right) for check in checks)))
     if NICKNAME in messages:
         messages.pop(ALIAS, None)
