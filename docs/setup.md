@@ -1,0 +1,110 @@
+[Back to the reviewer guide](../README.md)
+
+# Set up Pairwise
+
+Pairwise is a Python and Streamlit prototype with a local SQLite database. The supplied configuration listens on the local computer. Use a trusted host and synthetic records for evaluation. The demos and review tools run without a Splink installation.
+
+## Run locally
+
+Install Python 3.11 or later. From the directory containing `app.py` and `requirements.txt`, create a virtual environment and install the dependencies.
+
+**macOS or Linux**
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Use the Python version installed on your computer. Open the URL printed in the terminal, normally [http://127.0.0.1:8501](http://127.0.0.1:8501). A new database opens in solo mode with 120 invented pairs. Try [reviewing your first pair](../README.md#review-your-first-pair). Stop the server with Ctrl+C.
+
+For subsequent launches, activate the environment and run `python -m streamlit run app.py`. You can also run `.venv/bin/python -m streamlit run app.py` directly on macOS or Linux. If a module is missing, run `python -m pip install -r requirements.txt` in that same environment.
+
+## Choose a workspace
+
+The default database is `local/decisions.sqlite3`. Set `REVIEW_DB` to a writable file path before launching to use another database. Use the same path for the account commands and the server. The examples below assume the virtual environment is active.
+
+To try team review without changing your solo workspace, stop the server and select a disposable database in the current shell.
+
+```sh
+# macOS or Linux
+export REVIEW_DB="$(mktemp -d)/trial.sqlite3"
+```
+
+```powershell
+# Windows PowerShell
+$env:REVIEW_DB = Join-Path $env:TEMP ("pairwise-" + [guid]::NewGuid() + ".sqlite3")
+```
+
+When updating an existing installation, stop all instances and back up the database first. Install the dependencies from `requirements.txt` before restarting. The app updates the schema at startup. Avoid running different versions against the same database. Reviews saved without an account appear under `local`. History starts when the app first records an event.
+
+## Enable team review
+
+**Creating the first supervisor enables sign-in for everyone using this database.** Create accounts from the terminal on the application host, starting with a supervisor.
+
+```sh
+python -m review.accounts supervisor lead
+python -m review.accounts reviewer alex
+python -m review.accounts reviewer blair
+python -m streamlit run app.py
+```
+
+The command prompts for a password twice. Give each person a different password of at least 12 characters. Usernames start with a lowercase letter and may contain lowercase letters, digits, dots, underscores and hyphens. The limit is 40 characters. The name `local` is reserved. There are no default credentials.
+
+For a local trial, open separate browser tabs for the two reviewers and the supervisor. Reviewers opening the same file receive different available pairs. Have one choose **Needs review**. As the supervisor, choose **Next referral** and follow the [supervisor instructions](../README.md#review-referrals-as-a-supervisor).
+
+Everyone who opens the same file in the same workspace can inspect its pairs, comments and history and export its decisions. Locks control editing. A reviewer can revise their own work, and a supervisor can issue or reopen a final decision.
+
+## Storage and recovery
+
+| Data | Where it lives and how to recover it |
+| --- | --- |
+| Decisions and comments | SQLite stores revisions, including undone decisions. Reopen the original file bytes in the same database to retrieve them. Keep a copy of the source. |
+| Last imported file | Each signed-in account can retain one encrypted upload in SQLite, including its filename, identifier choices and columns outside the comparison. A new import replaces it. Demos leave it intact. Solo mode keeps no permanent upload. |
+| Tab session | A single-use token in browser tab storage lets the same running server restore a recent session. Each reload rotates the token. The process retains up to 64 tab checkpoints for up to one hour each. |
+| Locks | Each reviewer session can hold one 15-minute lock. Reloading a tab checks the lock without extending it. Closing a tab without signing out may leave its lock active until expiry. |
+| Audit history | The app records reviews, undo, supervisor decisions, reopening and lock changes in the same transaction as each change. Expiry appears when the app next clears the expired lock. |
+
+If tab storage is blocked, the checkpoint expires or the server restarts, sign in again. A new login restores the remembered file and looks for available work. If the upload is unreadable, import the original file again. **Work → Forget dataset** removes the saved copy from the current database. Copies in backups may remain.
+
+The app uses salted PBKDF2 password verifiers and AES-GCM for remembered uploads, with a separate password-derived key. Resetting an account or password can make its saved import unreadable. Comments, decision history and audit details remain in plain text. Protect the database directory, backups and exports. Allow space for one upload per account.
+
+SQLite triggers reject updates, deletion and replacement of audit events. Someone able to change the database schema or replace the file could bypass those controls. Before deployment with sensitive data, assess access to individual datasets, managed authentication, account revocation, login throttling, transport and storage protection, retention, backups, independent audit storage and concurrency under expected load.
+
+## Run the tests
+
+Run the automated suite from the project directory with the virtual environment active.
+
+```sh
+python -m pytest -q
+```
+
+Browser tests save decisions and change review state. Use a fresh disposable database for each test. The following example uses two terminals on macOS or Linux, both with the project environment active.
+
+**Terminal 1**
+
+```sh
+REVIEW_DB="$(mktemp -d)/test.sqlite3" python -m streamlit run app.py --server.port 8537
+```
+
+**Terminal 2**
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tests/browser_smoke.py 8537
+```
+
+For the team browser test, create another disposable workspace and follow [Enable team review](#enable-team-review) with the synthetic accounts `lead`, `alex` and `blair`. This test expects all three to use the same temporary test password. Set `TEST_PASSWORD` in the test terminal to that value and run `python tests/browser_team.py 8501`, substituting the port printed by the team server.
+
+See the [development plan](../PLAN.md) for the code layout and architecture.
