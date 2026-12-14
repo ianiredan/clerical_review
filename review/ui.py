@@ -19,7 +19,7 @@ desk = st.components.v2.component(
     "pairwise.desk",
     html=(ASSETS / "desk.html").read_text(encoding="utf-8"),
     css=(ASSETS / "desk.css").read_text(encoding="utf-8"),
-    js=(ASSETS / "desk.js").read_text(encoding="utf-8"),
+    js=(ASSETS / "value.js").read_text(encoding="utf-8") + (ASSETS / "desk.js").read_text(encoding="utf-8"),
 )
 
 

@@ -33,15 +33,17 @@ Selected identifiers come first. Selecting one side of a paired field places the
 
 ### How Pairwise counts members
 
-Within one file and cluster, two occurrences share a column when their source, selected identifiers and displayed values agree. Without source columns, the keys share one namespace. Supply both source columns if an ID can occur in more than one dataset.
+Within one file and cluster, two occurrences share a row when their source, selected identifiers and displayed values agree. Without source columns, the keys share one namespace. Supply both source columns if an ID can occur in more than one dataset.
 
 Missing keys and conflicting versions of the same key appear separately. The label **entries** warns that the distinct record count is uncertain. Choose complete identifiers on both sides and check conflicting values in the source.
 
-A pair spanning two clusters shows both counts. A linked cluster ID lets you inspect a second member outside the current comparison. **Outside** in the pair picker marks the record that belongs elsewhere. The cluster table displays up to eight comparison columns per page alongside the reference.
+A pair spanning two clusters shows both counts. A linked cluster ID lets you inspect a second member outside the current comparison. **Outside** in the pair picker marks the record that belongs elsewhere. The cluster table lists one row per member. Scroll down to view additional members or across for more fields. The reference row and the pair controls stay visible.
+
+A pair involving the reference has a checkbox on the other record’s row when available. For links between two other records, the pair appears on the row with the higher R number. The two record labels beside each checkbox identify the exact pair. Repeated pairs retain separate pair numbers and decisions.
 
 ### How score ranking works
 
-**Show scores** ranks pairs by probability if every internal pair has a valid probability between 0 and 1. Otherwise, Pairwise uses weight if every pair has a valid weight. Without a complete ranking, choose manually. If the top score is tied or the top pair is already saved or locked by someone else, select the matches manually. **Select highest** adds one pair to your existing choices. You still decide which pairs to save.
+**Show scores** ranks pairs by probability if every internal pair has a valid probability between 0 and 1. Otherwise, Pairwise uses weight if every pair has a valid weight. Without a complete ranking, choose manually. If the top score is tied or the top pair is already saved or locked by someone else, select the matches manually. When one row contains multiple pairs, its highest scoring pair determines the row order. The reference stays at the top. **Select highest** adds one pair to your existing choices. You still decide which pairs to save.
 
 ## One row per cluster member
 

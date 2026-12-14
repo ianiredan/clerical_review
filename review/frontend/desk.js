@@ -22,26 +22,6 @@ function draw(node, name) {
   node.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + icons[name] + '"/></svg>';
 }
 
-function renderValue(cell, text, edits, offset) {
-  if (text === null) {
-    cell.className = 'blank';
-    cell.textContent = '—';
-    cell.setAttribute('aria-label', 'Missing');
-    return;
-  }
-  const chars = Array.from(text);
-  let cursor = 0;
-  for (const edit of edits) {
-    const start = edit[offset], end = edit[offset + 1];
-    cell.append(chars.slice(cursor, start).join(''));
-    const mark = document.createElement('mark');
-    mark.textContent = chars.slice(start, end).join('');
-    cell.append(mark);
-    cursor = end;
-  }
-  cell.append(chars.slice(cursor).join(''));
-}
-
 function renderTable(body, fields, onlyChanges) {
   const labels = {exact:'Exact', different:'Different', missing:'One missing', empty:'Both missing'};
   body.replaceChildren();

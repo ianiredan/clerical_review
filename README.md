@@ -63,9 +63,11 @@ All four decisions count towards file progress. To skip a pair without recording
 
 A **cluster** groups records that may belong together. If the two records on screen make up the whole cluster, you’ll see a small count. For larger groups, look for the blue record count and **View cluster**.
 
-Try **Load cluster demo → View cluster C-001** from the practice options. The labels R1, R2 and so on identify records within this cluster. **Compare against** changes the reference column while keeping those labels fixed.
+Try **Load cluster demo → View cluster C-001** from the practice options. Each record has its own row, labelled R1, R2 and so on. The reference stays at the top as you scroll down. Colours and character highlights compare each row with that reference. **Differences only** keeps identifiers and fields that differ anywhere in the cluster.
 
-1. In **Cluster decision**, tick every matching pair. You can tick several if either source contains duplicates.
+Each checkbox names the two records in a candidate pair. For example, **Pair 2 · R1 ↔ R3** means that checking it marks R1 and R3 as a match. A row can contain several checkboxes when a record appears in several pairs. Changing **Compare against** moves the reference to the top and recalculates highlights. Your selections stay with their original pairs.
+
+1. In **Cluster decision**, tick the checkbox beside each matching pair. You can tick several if either source contains duplicates.
 2. Optionally choose **Show scores → Select highest** to add the strongest candidate. Check the evidence before saving. If the top score is tied, unavailable or already reviewed, choose manually.
 3. **Check the preview. Every unchecked available pair will become a non-match.** To reject all available pairs, choose **No matches among available pairs**. If one is uncertain, use **Review pair → Open pair** to refer it separately before deciding the rest.
 4. Check the totals and click the save button. In the [sample CSV](docs/files.md#prediction-pairs) shown below, **Save 3 decisions** records two matches and one non-match.

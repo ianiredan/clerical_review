@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from review.clusters import Membership
-from review.cluster_ui import matrix, pair_title
+from review.cluster_ui import matrix, pair_rows, pair_title
 from review.demo import cluster_demo, demo_queue
 from review.fields import DEFAULT, FieldProfile, display_fields
 from review.ingest import ImportProblem, inspect_file, load_queue
@@ -127,18 +127,40 @@ def test_no_multi_record_cluster_rejected():
         load_queue("single.csv", b"cluster_id,name\nA,Sam\nB,Lee\n,Sam\n,Lee\n")
 
 
-def test_matrix_escapes_content_and_preserves_identifiers_and_original_values():
+def test_matrix_has_one_row_per_member_and_retains_source_text_and_edits():
+    """The browser renders the original text and hints as text nodes."""
     raw = b"cluster_id,id,name\nC,01,<script>\nC,02,<scripts>\nC,03,\n"
     q = load_queue("test.csv", raw)
     profile = FieldProfile(labels={"name":"<Name>"}, rules={"name":(lambda a,b: "<hint>",)})
     cluster = Membership(q).cluster("C", profile)
-    html = matrix(cluster, profile, 0, [1, 2])
-    assert "<script>" not in html and "&lt;script&gt;" in html
-    assert "&lt;Name&gt;" in html and "&lt;hint&gt;" in html
-    assert '<td class="identifier" title="Identifier">02</td>' in html
-    assert '<mark>s</mark>' in html and 'class="missing"' in html
-    assert "R1 · Reference" in html
-    assert "R3 · Reference" in matrix(cluster, profile, 2, [0, 1])
+    rows = matrix(cluster, profile, 0)
+    assert [row["index"] for row in rows] == [0, 1, 2]
+    assert rows[0]["cells"][1]["value"] == "<script>"
+    assert rows[1]["cells"][0]["status"] == "identifier"
+    assert rows[1]["cells"][0]["value"] == "02"
+    assert rows[1]["cells"][1]["hint"] == "<hint>"
+    assert rows[1]["cells"][1]["edits"] == [(7, 7, 7, 8)]
+    assert rows[2]["cells"][1]["status"] == "missing"
+    assert [row["index"] for row in matrix(cluster, profile, 2)] == [2, 0, 1]
+
+
+def test_checkbox_placement_for_reversed_overlapping_and_external_pairs():
+    """Each internal queue position appears once, even for repeated endpoints."""
+    raw = (b"cluster_id_l,cluster_id_r,id_l,id_r\nC,C,A,B\nC,C,C,A\nC,C,B,C\n"
+           b"C,C,B,A\nC,D,A,Z\nC,C,A,A\n")
+    cluster = Membership(load_queue("links.csv", raw)).cluster("C")
+    assert pair_rows(cluster, 0) == {0: 1, 1: 2, 2: 2, 3: 1, 5: 0}
+    assert pair_rows(cluster, 2) == {0: 1, 1: 0, 2: 1, 3: 1, 5: 0}
+
+
+def test_large_cluster_shows_all_members_with_no_page_limit():
+    """All candidates remain selectable, including the last row of a large group."""
+    raw = "cluster_id,id,name\n" + "".join(f"C,{i},Member {i}\n" for i in range(125))
+    cluster = Membership(load_queue("many.csv", raw.encode())).cluster("C")
+    rows = matrix(cluster, DEFAULT, 0)
+    assert len(rows) == 125
+    assert rows[-1]["cells"][0]["value"] == "124"
+    assert pair_rows(cluster, 0) == {i: i+1 for i in range(124)}
 
 
 def test_demo_cluster_has_no_score_or_cluster_comparison_fields():

@@ -181,8 +181,9 @@ def smoke(page, port, screenshot):
     page.locator("#comment").fill("Draft on first")
     page.get_by_text("View cluster C-001", exact=True).click()
     grid = page.locator(".cluster-grid")
-    expect(grid.locator('thead th')).to_have_count(5)
-    expect(grid.locator('tbody tr').first.locator('td')).to_have_text(["0017","0104","0206","0221"])
+    expect(grid.locator("tr[data-record]")).to_have_count(4)
+    expect(grid.locator('tr[data-record] td:nth-child(2)')).to_have_text(["0017","0104","0206","0221"])
+    expect(grid.locator('tr[data-record="R3"]').get_by_label("Match pair 2")).to_be_visible()
     expect(grid.locator("td.different mark").first).to_be_visible()
     if screenshot:
         page.screenshot(path=str(Path(screenshot).with_name("cluster.png")))
@@ -191,7 +192,7 @@ def smoke(page, port, screenshot):
     page.get_by_label("Match pair 2", exact=True).check()
     page.get_by_role("combobox", name="Compare against").click()
     page.get_by_role("option", name="R3 · North · 0206").click()
-    expect(grid.locator('thead th').nth(1)).to_contain_text("R3 · Reference")
+    expect(grid.locator('thead .record')).to_contain_text("R3 · Reference")
     expect(page.get_by_label("Match pair 2", exact=True)).to_be_checked()
     page.get_by_role("combobox", name="Review pair").click()
     page.get_by_role("option", name="Pair 2 · R1 ↔ R3 · Unreviewed").click()
@@ -216,7 +217,7 @@ def smoke(page, port, screenshot):
     expect(page.locator("#total")).to_have_text("2")
     expect(page.locator(".cluster-size")).to_have_text("3 records")
     page.get_by_text("View cluster 001", exact=True).click()
-    expect(grid.locator('thead th')).to_have_count(4)
+    expect(grid.locator("tr[data-record]")).to_have_count(3)
     page.keyboard.press("Escape")
     expect(grid).to_be_hidden()
 
@@ -230,7 +231,7 @@ def smoke(page, port, screenshot):
     expect(page.locator("#cluster-links button")).to_have_count(2)
     expect(page.locator(".cluster-size")).to_have_text(["2 records", "2 records"])
     page.get_by_text("Cluster 02", exact=True).click()
-    expect(grid.locator("tbody tr").first.locator("td")).to_have_text(["B", "D"])
+    expect(grid.locator("tr[data-record] td:nth-child(2)")).to_have_text(["B", "D"])
     page.keyboard.press("Escape")
     expect(grid).to_be_hidden()
     expect(pair).to_have_text("1")
@@ -275,6 +276,67 @@ def smoke(page, port, screenshot):
     page.keyboard.press("Escape")
     expect(grid).to_be_hidden()
 
+    # Overlapping links share a row without merging their decisions. Source
+    # markup is literal text, even inside a cell with character highlights.
+    page.locator('[data-action="import"]').click()
+    page.locator('input[type="file"]').set_input_files({
+        "name": "overlap.csv", "mimeType": "text/csv",
+        "buffer": (b"cluster_id,id_l,id_r,name_l,name_r,match_weight\n"
+                   b"C,A,B,<b>Lee</b>,Li,1\nC,B,C,Li,Lea,3\nC,C,A,Lea,<b>Lee</b>,2\n"),
+    })
+    page.get_by_text("Open queue", exact=True).click()
+    page.get_by_text("View cluster C", exact=True).click()
+    expect(grid.locator("thead td").last).to_have_text("<b>Lee</b>")
+    expect(grid.locator("td b")).to_have_count(0)
+    overlap = grid.locator('tr[data-record="R3"]')
+    expect(overlap.get_by_role("checkbox")).to_have_count(2)
+    overlap.get_by_label("Match pair 3", exact=True).check()
+    page.get_by_text("Show scores", exact=True).click()
+    expect(grid.locator("tbody tr").first).to_have_attribute("data-record", "R3")
+    expect(overlap.get_by_label("Match pair 2", exact=True)).not_to_be_checked()
+    expect(overlap.get_by_label("Match pair 3", exact=True)).to_be_checked()
+    page.get_by_role("combobox", name="Compare against").click()
+    page.get_by_role("option", name="R3 · C").click()
+    expect(grid.locator("thead .record")).to_have_text("R3 · Reference")
+    expect(grid.locator('tr[data-record="R1"]').get_by_label("Match pair 3")).to_be_checked()
+    expect(grid.get_by_role("checkbox")).to_have_count(3)
+    page.keyboard.press("Escape")
+    expect(grid).to_be_hidden()
+
+    # More members than the former page size. The last checkbox stays attached
+    # to its actual record through scrolling, filtering and a batch save.
+    page.locator('[data-action="import"]').click()
+    page.locator('input[type="file"]').set_input_files({
+        "name": "large.csv", "mimeType": "text/csv",
+        "buffer": ("cluster_id,id,first_name,surname,street_name,city\n" + "".join(
+            f"L,{i:03},Sam,Example {i},First,Alder Bay\n" for i in range(1,26))).encode(),
+    })
+    page.get_by_text("Open queue", exact=True).click()
+    page.get_by_text("View cluster L", exact=True).click()
+    expect(grid.locator("tr[data-record]")).to_have_count(25)
+    expect(grid.get_by_role("checkbox")).to_have_count(24)
+    last = grid.locator('tr[data-record="R25"]')
+    expect(last.locator('td.identifier')).to_have_text("025")
+    last.get_by_label("Match pair 24", exact=True).check()
+    expect(grid.locator("thead .record")).to_be_in_viewport()
+    if screenshot:
+        page.screenshot(path=str(Path(screenshot).with_name("large.png")))
+    planner = page.get_by_role("region", name="Cluster decision")
+    planner.get_by_label("Differences only").check()
+    expect(grid.get_by_text("First name", exact=True)).to_be_hidden()
+    expect(last.locator('td.identifier')).to_be_visible()
+    expect(last.get_by_label("Match pair 24", exact=True)).to_be_checked()
+    planner.get_by_text("Save 24 decisions", exact=True).click()
+    expect(grid).to_be_hidden()
+    expect(page.locator("#reviewed")).to_have_text("24 reviewed")
+    page.keyboard.press("g")
+    target.fill("24")
+    page.keyboard.press("Enter")
+    expect(pair).to_have_text("24")
+    expect(page.locator("#status")).to_have_text("Match")
+    page.keyboard.press("u")
+    expect(page.locator("#reviewed")).to_have_text("0 reviewed")
+
     # A non-leading winner plus an exceptional second match, saved and undone together.
     page.locator('[data-action="import"]').click()
     page.locator('input[type="file"]').set_input_files({
@@ -293,7 +355,7 @@ def smoke(page, port, screenshot):
     page.get_by_text("View cluster A", exact=True).click()
     planner = page.get_by_role("region", name="Cluster decision")
     expect(planner.locator("#save")).to_be_disabled()
-    expect(planner.get_by_text("0.99", exact=True)).to_be_hidden()
+    expect(planner.locator(".score").filter(has_text="0.99")).to_be_hidden()
     planner.get_by_text("Show scores", exact=True).click()
     expect(planner.locator("tbody tr").first).to_contain_text("Pair 2")
     expect(planner.locator("tbody tr").first).to_contain_text("6.6")

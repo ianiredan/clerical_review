@@ -1,5 +1,4 @@
 """Cluster comparison and multi-pair decisions."""
-from html import escape
 from pathlib import Path
 from sqlite3 import Error as DatabaseError
 
@@ -12,26 +11,12 @@ from .workflow import LABELS
 from .fields import FieldProfile, compare_field
 
 ASSETS = Path(__file__).parent / "frontend"
-CSS = (ASSETS / "cluster.css").read_text(encoding="utf-8")
 batch_editor = st.components.v2.component(
     "pairwise.batch",
     html=(ASSETS / "batch.html").read_text(encoding="utf-8"),
-    css=(ASSETS / "batch.css").read_text(encoding="utf-8"),
-    js=(ASSETS / "batch.js").read_text(encoding="utf-8"),
+    css=(ASSETS / "batch.css").read_text(encoding="utf-8") + (ASSETS / "cluster.css").read_text(encoding="utf-8"),
+    js=(ASSETS / "value.js").read_text(encoding="utf-8") + (ASSETS / "batch.js").read_text(encoding="utf-8"),
 )
-PAGE_SIZE = 8
-
-
-def _value(text, edits=()):
-    if text is None:
-        return '<span aria-label="Missing">—</span>'
-    result, cursor = [], 0
-    for _, _, start, end in edits:
-        result.append(escape(text[cursor:start]))
-        result.append(f"<mark>{escape(text[start:end])}</mark>")
-        cursor = end
-    result.append(escape(text[cursor:]))
-    return "".join(result)
 
 
 def member_title(cluster: Cluster, index: int) -> str:
@@ -40,28 +25,34 @@ def member_title(cluster: Cluster, index: int) -> str:
     return " · ".join(part for part in [f"R{index + 1}", member.source, *keys] if part)
 
 
-def matrix(cluster: Cluster, profile: FieldProfile, reference: int, others: list[int]) -> str:
-    """Only render the visible page. Every cell compares to the same reference."""
+def matrix(cluster: Cluster, profile: FieldProfile, reference: int) -> list[dict]:
+    """Return one row per member, with the reference first and source values intact."""
     base = cluster.members[reference]
-    html = [f"<style>{CSS}</style>", '<div class="cluster-grid" tabindex="0">',
-            '<table aria-label="Cluster members"><thead><tr><th>Field</th>']
-    for index in [reference, *others]:
-        source = cluster.members[index].source
-        title = f"R{index + 1}" + (" · Reference" if index == reference else "")
-        subtitle = f"<small>{escape(source)}</small>" if source else ""
-        html.append(f'<th scope="col">{title}{subtitle}</th>')
-    html.append("</tr></thead><tbody>")
-    for i, field in enumerate(cluster.fields):
-        html.append(f'<tr><th scope="row">{escape(field.label)}</th><td>{_value(base.values[i])}</td>')
-        for index in others:
-            cell = compare_field(field, base.values[i], cluster.members[index].values[i], profile)
-            hint = f'<small>{escape(cell["hint"])}</small>' if "hint" in cell else ""
-            text = _value(cell["right"], cell["edits"])
-            status = cell["status"]
-            html.append(f'<td class="{status}" title="{status.capitalize()}">{text}{hint}</td>')
-        html.append("</tr>")
-    html.append("</tbody></table></div>")
-    return "".join(html)
+    rows = []
+    for index, member in enumerate(cluster.members):
+        cells = []
+        for field, left, right in zip(cluster.fields, base.values, member.values, strict=True):
+            if index == reference:
+                cells.append(dict(value=right, status="reference", edits=[]))
+                continue
+            result = compare_field(field, left, right, profile)
+            cells.append(dict(value=result["right"], status=result["status"],
+                              edits=result["edits"], hint=result.get("hint")))
+        rows.append(dict(index=index, source=member.source, cells=cells))
+    rows.insert(0, rows.pop(reference))
+    return rows
+
+
+def pair_rows(cluster: Cluster, reference: int) -> dict[int, int]:
+    """Place each listed pair on exactly one row, even in overlapping or reversed links."""
+    rows = {}
+    for pos, (a, b) in cluster.pairs.items():
+        if a is None or b is None:
+            continue
+        # Prefer the candidate opposite the reference. Other links stay on the
+        # later member's row regardless of which side it occupied in the file.
+        rows[pos] = a if b == reference else b if a == reference else max(a, b)
+    return rows
 
 
 def pair_title(cluster: Cluster, position: int, reviewed: set[int]) -> str:
@@ -72,13 +63,14 @@ def pair_title(cluster: Cluster, position: int, reviewed: set[int]) -> str:
     return f"Pair {position + 1} · {left} ↔ {right} · {status}"
 
 
-def _decisions(cluster, batch):
+def _decisions(cluster, batch, profile, reference):
+    """Bind each inline choice to its original queue position, independent of row order."""
     state = st.session_state
     review = state.review
-    if review.store.role == "supervisor" or not batch.pairs:
-        return
+    readonly = review.store.role == "supervisor"
     values, ranking, leader, note = scores(review.queue, batch)
-    rows = []
+    targets = pair_rows(cluster, reference)
+    choices = []
     for pos, pair in batch.pairs.items():
         a, b = cluster.pairs[pos]
         name = f"Pair {pos+1} · R{a+1} ↔ R{b+1}"
@@ -88,21 +80,26 @@ def _decisions(cluster, batch):
             status = ("Final" if pair.final else "Saved") + " · " + LABELS.get(kind, "Cleanup")
         elif pair.owner and not pair.mine:
             status = f"Locked · {pair.owner}"
+        elif readonly:
+            status = "Unreviewed"
         else:
             revision, comment, cleanup = state.drafts.get(pos, (None, "", False))
             if revision is None and comment:
                 details.append("Comment retained")
             if revision is None and cleanup:
                 details.append("Cleanup flagged")
-        rows.append(dict(pos=pos, name=name, status=status, kind=kind,
-                         detail=" · ".join(details), **values[pos]))
+        choices.append(dict(pos=pos, member=targets[pos], name=name, status=status, kind=kind,
+                            detail=" · ".join(details), **values[pos]))
     key = f"batch_{batch.key}_{review.version}"
     result = batch_editor(
-        key=key, data=dict(key=key, rows=rows, ranking=ranking, leader=leader, note=note),
+        key=key, data=dict(key=key, rows=matrix(cluster, profile, reference),
+                           labels=[field.label for field in cluster.fields],
+                           choices=choices, ranking=ranking, leader=leader, note=note,
+                           readonly=readonly),
         on_commit_change=lambda: None,
     )
     event = result.commit
-    if event and event.get("key") == key and "batch_error" not in state:
+    if not readonly and event and event.get("key") == key and "batch_error" not in state:
         try:
             review.decide_cluster(batch, event.get("matches"), event.get("none"), state.drafts)
         except WorkError as error:
@@ -121,8 +118,9 @@ def _decisions(cluster, batch):
             st.rerun()
 
 
-@st.dialog("Cluster comparison", width="large")
+@st.dialog("Cluster comparison", width=1480)
 def show_cluster(cluster: Cluster, profile: FieldProfile, batch: Batch):
+    """Keep pair navigation separate from the choice of comparison reference."""
     review = st.session_state.review
     current = review.position
     size = len(cluster.members)
@@ -150,11 +148,4 @@ def show_cluster(cluster: Cluster, profile: FieldProfile, batch: Batch):
     if open_col.button("Open pair", width="stretch"):
         review.act("go_to", pair_number=position + 1)
         st.rerun()
-    _decisions(cluster, batch)
-    others = [i for i in range(size) if i != reference]
-    if len(others) > PAGE_SIZE:
-        first = st.selectbox("Comparison columns", list(range(0, len(others), PAGE_SIZE)),
-                             format_func=lambda i: f"{i + 1}–{min(i + PAGE_SIZE, len(others))} "
-                                                   f"of {len(others)}")
-        others = others[first:first + PAGE_SIZE]
-    st.html(matrix(cluster, profile, reference, others))
+    _decisions(cluster, batch, profile, reference)
