@@ -1,14 +1,20 @@
 # Pairwise · Clerical review for Splink
 
-Pairwise helps you decide whether two records describe the same person. It displays possible matches from Splink side by side. You can review one pair or a whole cluster, flag data that needs correcting and export your decisions as a CSV.
+Pairwise helps you decide whether two records describe the same person. It displays possible matches from record linkage outputs such as from Splink side by side. You can review one pair or a whole cluster, flag data that needs correcting and export your decisions as a CSV.
 
 Open Pairwise and sign in if prompted. If you need to run it on your own computer, follow the [setup guide](docs/setup.md). Use synthetic data for this prototype. Both built-in demos run without Splink.
 
 [Review a pair](#review-your-first-pair) · [Choose or publish a queue](#choose-or-publish-a-queue) · [Review a cluster](#review-a-cluster) · [Supervise](#review-referrals-as-a-supervisor) · [Export](#export-decisions)
 
+## Record linkage and clerical review
+
+Record linkage identifies records that refer to the same individual within a dataset or across datasets. When records lack a shared unique identifier, linkage tools compare fields such as name, date of birth and address. The pattern of agreements and differences can be enough to classify a pair automatically as a match or a non-match.
+
+Some potential matches remain uncertain and require **clerical review**. For example, two records may share a name and date of birth but list different addresses. A reviewer considers whether a move could explain the difference, checks the other fields and decides whether the records describe the same person. If the evidence remains inconclusive, the reviewer can request a second opinion.
+
 ## Business need for Pairwise
 
-Teams often need to decide whether records from two datasets refer to the same person. Building a custom review form for each dataset takes development time. In wide spreadsheets, reviewers have to scroll between corresponding fields, making small differences easy to miss.
+Comparing records across datasets is a recurring business need. Building a custom review form for each dataset takes development time. In wide spreadsheets, reviewers have to scroll between corresponding fields, making small differences easy to miss.
 
 Pairwise gives teams one review process they can reuse regardless of the data source. Once records are [paired for review](docs/files.md), Pairwise displays them side by side, aligns corresponding fields and highlights differences. Reviewers can spot discrepancies and record decisions consistently across projects without waiting for a new form.
 
