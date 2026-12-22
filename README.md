@@ -6,6 +6,12 @@ Open Pairwise and sign in if prompted. If you need to run it on your own compute
 
 [Review a pair](#review-your-first-pair) · [Choose or publish a queue](#choose-or-publish-a-queue) · [Review a cluster](#review-a-cluster) · [Supervise](#review-referrals-as-a-supervisor) · [Export](#export-decisions)
 
+## Business need for Pairwise
+
+Teams often need to decide whether records from two datasets refer to the same person. Building a custom review form for each dataset takes development time. In wide spreadsheets, reviewers have to scroll between corresponding fields, making small differences easy to miss.
+
+Pairwise gives teams one review process they can reuse regardless of the data source. Once records are [paired for review](docs/files.md), Pairwise displays them side by side, aligns corresponding fields and highlights differences. Reviewers can spot discrepancies and record decisions consistently across projects without waiting for a new form.
+
 ## Choose or publish a queue
 
 A **pair** is two records to compare. A **queue** is the list of pairs in one file. Check the queue name at the top of the screen before saving a decision.
