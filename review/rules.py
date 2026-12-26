@@ -12,12 +12,12 @@ from .aliases import AliasIndex
 from .ordinals import ordinal_hint
 
 Hint = Callable[[str, str], str | None]
-NICKNAME = "Known nickname"
-ALIAS = "Known alias"
+NICKNAME = "Possible nickname"
+ALIAS = "Possible alias"
 
 
 def alias_rule(groups: list[list[str]]) -> Hint:
-    """Each group explicitly defines interchangeable variants for a single field."""
+    """Group potential variants of a field for advisory hints."""
     if not isinstance(groups, list):
         raise ValueError("aliases must be a list of groups")
     index = AliasIndex()

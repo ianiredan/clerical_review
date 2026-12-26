@@ -68,7 +68,9 @@ For practice, use **Import** in solo mode or **Queues → Practice with syntheti
 | Red | One record has a value and the other is blank. |
 | Grey | Both values are missing. |
 
-Selected record identifiers stay at the top without colouring, even with **Differences only** on. Hints such as **Known nickname** or **1 = 1st = First** explain possible differences. The original text and comparison colours stay visible.
+Selected record identifiers stay at the top without colouring, even with **Differences only** on. The original text and comparison colours stay visible alongside hints such as **1 = 1st = First**.
+
+**Possible nickname** and **Possible alias** mean a reference list links the two values. The list cannot confirm that an individual uses both names or that the records refer to the same person. Check the other fields before deciding.
 
 ### Choose a decision
 

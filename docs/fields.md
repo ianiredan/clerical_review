@@ -2,11 +2,11 @@
 
 # Configure fields and review hints
 
-To see how hints work, import [review-hints.csv](../examples/review-hints.csv). The first pair compares Robert with Bob, West Twenty-first with West 21st, and Westhaven with West Haven. The supplied settings show **Known nickname**, **21 = 21st = Twenty-first** and **Known alias**. Open cluster A to see the same checks across three records.
+To see how hints work, import [review-hints.csv](../examples/review-hints.csv). The first pair compares Robert with Bob, West Twenty-first with West 21st, and Westhaven with West Haven. The supplied settings show **Possible nickname**, **21 = 21st = Twenty-first** and **Possible alias**. Open cluster A to see the same checks across three records.
 
 Go to pair 4 and open cluster B to compare `1`, `1st` and `First`. Each pairing shows **1 = 1st = First**. The rest of the street name must agree apart from case. For example, `West First` and `West 1` qualify. `East First` and `West 1` do not.
 
-A hint explains a possible relationship between different values. The row stays yellow and retains its character highlights. Hints leave the source, scores, decisions and exports unchanged. They apply only to comparison fields with two different, nonempty values.
+A hint explains a possible relationship between different values. For example, Rob and Bob may appear together because a list groups both under Robert. That shared link alone cannot establish that a particular person uses both names. The row stays yellow and retains its character highlights. Hints leave the source, scores, decisions and exports unchanged. They apply only to comparison fields with two different, nonempty values.
 
 ## Set the display order and labels
 
@@ -64,8 +64,8 @@ Roberta,Bobby
 
 | Field setting | How Pairwise uses the file |
 | --- | --- |
-| `alias_file = "local/aliases/names.csv"` | Robert, Rob and Bob form a group. Rob and Bob can receive **Known alias**. |
-| `nickname_file = "local/aliases/names.csv"` | Only direct pairs qualify for **Known nickname**. Robert and Bob qualify. Rob and Bob do not qualify through Robert alone. |
+| `alias_file = "local/aliases/names.csv"` | Robert, Rob and Bob form a group. Rob and Bob can receive **Possible alias**. |
+| `nickname_file = "local/aliases/names.csv"` | Only direct pairs qualify for **Possible nickname**. Robert and Bob qualify. Rob and Bob do not qualify through Robert alone. |
 | `abbreviation_file = "aliases/street-types.example.csv"` | Group members such as Avenue and Ave receive **Equivalent abbreviation**. |
 
 If your settings enable `nickname_file = "local/aliases/extra-nicknames.csv"`, supply that file on the server or comment out the line until you have a list. An unavailable file produces a warning. The built-in nickname check still runs when enabled.

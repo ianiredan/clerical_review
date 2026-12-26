@@ -251,7 +251,7 @@ def smoke(page, port, screenshot):
     page.get_by_text("Open queue", exact=True).click()
     expect(page.locator("#filename")).to_have_text("hints.csv")
     expect(page.locator(".field-hint")).to_have_text(
-        ["Known nickname", "21 = 21st = Twenty-first", "Known alias"])
+        ["Possible nickname", "21 = 21st = Twenty-first", "Possible alias"])
     expect(page.locator("tbody tr.different")).to_have_count(3)
     expect(page.locator("tbody mark").first).to_be_visible()
     page.locator("#filter").check()
@@ -259,7 +259,7 @@ def smoke(page, port, screenshot):
     expect(page.locator("#reviewed")).to_have_text("0 reviewed")
     page.get_by_text("View cluster A", exact=True).click()
     expect(grid.locator("td.different small")).to_have_text(
-        ["Known nickname", "21 = 21st = Twenty-first", "Known alias"])
+        ["Possible nickname", "21 = 21st = Twenty-first", "Possible alias"])
     page.keyboard.press("Escape")
     expect(grid).to_be_hidden()
     page.locator('[data-action="next"]').click()

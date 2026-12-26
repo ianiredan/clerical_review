@@ -77,11 +77,11 @@ def test_ordinal_requires_same_number_and_other_text(a, b):
 @pytest.mark.parametrize("name,variant", [
     ("Robert", "BOB"), ("William", "Bill"), ("Catherine", "Cathy"), ("Gabriel", "Gabe"),
 ])
-def test_known_nickname_is_symmetric_and_takes_priority_over_alias(profile, name, variant):
+def test_possible_nickname_is_symmetric_and_takes_priority_over_alias(profile, name, variant):
     for field_name in ("first_name", "middle_name"):
         checks = profile.rules[field_name]
-        assert hint_text(checks, name, variant) == "Known nickname"
-        assert hint_text(checks, variant, name) == "Known nickname"
+        assert hint_text(checks, name, variant) == "Possible nickname"
+        assert hint_text(checks, variant, name) == "Possible nickname"
 
 
 def test_nicknames_do_not_infer_relationships_or_strip_sources():
@@ -97,8 +97,8 @@ def test_active_profile_hints_are_field_specific_and_advisory(profile):
     queue = load_queue("example.csv", raw)
     record = queue.row(0)
     fields = {f["label"]: f for f in display_fields(queue, record, profile)}
-    assert "Known alias" in fields["First name"]["hint"].split(" · ")
-    assert fields["City"]["hint"] == "Known alias"
+    assert "Possible alias" in fields["First name"]["hint"].split(" · ")
+    assert fields["City"]["hint"] == "Possible alias"
     assert fields["Street type"]["hint"] == "Equivalent abbreviation"
     assert fields["Std street name"]["hint"] == "3 = 3rd = Third"
     assert "hint" not in fields["Surname"]
@@ -111,7 +111,7 @@ def test_additional_nickname_file_respects_direct_links_only(tmp_path):
     path = tmp_path / "fields.toml"
     path.write_text('[fields.given]\nnickname_file = "names.csv"')
     check, = load_profile(path).rules["given"]
-    assert check("SHORT", "Longname") == "Known nickname"
+    assert check("SHORT", "Longname") == "Possible nickname"
     assert check("Tiny", "Short") is None
 
 
