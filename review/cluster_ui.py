@@ -71,9 +71,14 @@ def _decisions(cluster, batch, profile, reference):
     values, ranking, leader, note = scores(review.queue, batch)
     targets = pair_rows(cluster, reference)
     choices = []
-    for pos, pair in batch.pairs.items():
+    for pos in targets:
         a, b = cluster.pairs[pos]
         name = f"Pair {pos+1} · R{a+1} ↔ R{b+1}"
+        if pos not in batch.pairs:
+            choices.append(dict(pos=pos, member=targets[pos], name=name, status="Outside filters",
+                                kind="", detail="", excluded=True))
+            continue
+        pair = batch.pairs[pos]
         status, kind, details = "", "", []
         if pair.effective:
             kind = pair.effective.determination or "cleanup"
@@ -124,12 +129,15 @@ def show_cluster(cluster: Cluster, profile: FieldProfile, batch: Batch):
     review = st.session_state.review
     current = review.position
     size = len(cluster.members)
-    positions = list(cluster.pairs)
+    positions = [pos for pos in cluster.pairs if review.includes(pos)]
     reviewed = {pos for pos, pair in batch.pairs.items() if pair.effective}
     count = len(reviewed)
     reviewed.update(review.reviewed.difference(batch.pairs))
     st.text(f"Cluster {cluster.label}   ·   {size:,} records   ·   "
             f"{count:,} of {len(batch.pairs):,} internal pairs reviewed")
+    if len(positions) != len(cluster.pairs):
+        st.caption("The full cluster is shown for context. Scores and decisions apply only "
+                   "to pairs in your filters.")
     if len(positions) != len(batch.pairs):
         st.caption("Pairs with an endpoint outside this cluster are excluded from cluster decisions.")
     if cluster.incomplete_keys:

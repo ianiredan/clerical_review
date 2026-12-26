@@ -18,6 +18,8 @@ def profile(tmp_path_factory):
     (workspace / "aliases").mkdir()
     for example in (root / "aliases").glob("*.example.csv"):
         copyfile(example, workspace / "aliases" / example.name)
+    # Supply synthetic names for the optional, locally maintained lookup too.
+    copyfile(workspace / "aliases/names.example.csv", workspace / "aliases/standard_name_lookup.csv")
     local = workspace / "local" / "aliases"
     local.mkdir(parents=True)
     (local / "extra-nicknames.csv").write_text("canonical,alias\nAlexandra,Lexa\n")

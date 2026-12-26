@@ -356,3 +356,31 @@ def test_cluster_expiry_and_supervisor_permissions(team):
         with pytest.raises(WorkError):
             review.decide_cluster(plan, [0], False, {})
         assert not lead.reviewed(queue.key)
+
+
+def test_comparison_filters_limit_claims_and_referrals_per_tab(team):
+    """A team filter scopes available work without changing other reviewers' queues."""
+    lead, alex, blair, _ = team
+    queue = load_queue("predictions.csv", (
+        b"id_l,id_r,gamma_name_label\n1,2,Near\n3,4,Exact\n5,6,Near\n7,8,Exact\n"
+    ))
+    a = Review(queue, alex)
+    a.set_filters({"name": ("Exact",)})
+    assert a.position == 1 and a.pair.mine and a.pending == {1, 3}
+    b = Review(queue, blair)
+    assert b.position == 0 and b.pair.mine and b.pending == {0, 2, 3}
+    b.set_filters({"name": ("Exact",)})
+    assert b.position == 3 and b.pair.mine and b.pending == {3}
+    a.act("needs_review")
+    assert a.position == 1 and not a.editable and not a.pending
+    assert alex.pending(queue.key, 4) == {0, 2}
+    b.act("clear_filters")
+    b.act("go_to", pair_number=1)
+    b.act("needs_review")
+    supervisor = Review(queue, lead)
+    assert supervisor.pending == {0, 1}
+    supervisor.set_filters({"name": ("Exact",)})
+    assert supervisor.pending == {1} and supervisor.position == 1
+    supervisor.act("skip")
+    assert supervisor.position == 1
+    assert a.filters == {"name": ("Exact",)} and b.filters == {}

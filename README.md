@@ -4,7 +4,7 @@ Pairwise helps you decide whether two records describe the same person. It displ
 
 Open Pairwise and sign in if prompted. If you need to run it on your own computer, follow the [setup guide](docs/setup.md). Use synthetic data for this prototype. Both built-in demos run without Splink.
 
-[Review a pair](#review-your-first-pair) · [Choose or publish a queue](#choose-or-publish-a-queue) · [Review a cluster](#review-a-cluster) · [Supervise](#review-referrals-as-a-supervisor) · [Export](#export-decisions)
+[Review a pair](#review-your-first-pair) · [Choose or publish a queue](#choose-or-publish-a-queue) · [Filter pairs](#filter-pairs-by-splink-comparison) · [Review a cluster](#review-a-cluster) · [Supervise](#review-referrals-as-a-supervisor) · [Export](#export-decisions)
 
 ## Record linkage and clerical review
 
@@ -70,6 +70,16 @@ Selected record identifiers stay at the top without colouring, even with **Diffe
 **You can record a match and request cleanup together.** For example, if the records match but an address needs correcting, check **Also flag decision for cleanup**, then choose **Match**. Pairwise records the flag and leaves the source file unchanged.
 
 All four decisions count towards file progress. To skip a pair without recording a decision, press `N`.
+
+## Filter pairs by Splink comparison
+
+Use **Filter pairs** to work through pairs with a common pattern of agreements. The button appears when the prediction file includes [Splink comparison labels or levels](docs/files.md#splink-comparison-labels).
+
+Try the [five-pair example](examples/comparison-filters.csv). Open **Filter pairs**, choose **Exact name** under **Full name** and **Exact address** under **Address**, then choose **Apply filters**. Pairs 2 and 4 meet both conditions. Adding **Similar name** under **Full name** also includes pairs 1 and 5. Leave a comparison blank to accept any of its levels.
+
+The preview counts all matching pairs, including completed reviews. Pairwise keeps the original file numbers and limits navigation, progress, available work and supervisor referrals to your selection. In a cluster you can still see every record. Pairs marked **Outside filters** stay out of the decision and score ranking.
+
+Choose **Clear filters** to return to the whole file. Undo is available when your entire last save falls within the selection. Filters belong to the current tab and survive a same-tab refresh. Switching queues or signing in again starts with all pairs. **Export CSV** always includes the current decisions for the whole file.
 
 ## Review a cluster
 

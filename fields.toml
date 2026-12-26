@@ -1,16 +1,16 @@
 # Use the original field name without _l or _r. Keys always appear first.
-order = ["first_name", "surname", "unit_number", "std_street_number", "std_street_name"]
+order = ["first_name", "middle_name", "surname", "date_of_birth", "unit_number", "building_number", "std_street_number", "street_name", "std_street_name", "street_type", "municipality", "postal_code"]
 
 [fields.first_name]
 detect_nicknames = true
-alias_file = "aliases/names.example.csv"
+alias_file = "aliases/standard_name_lookup.csv"
 #nickname_file = "local/aliases/extra-nicknames.csv"
 detect_initials = true
 detect_phonetic_similarity = true
 
 [fields.middle_name]
 detect_nicknames = true
-alias_file = "aliases/names.example.csv"
+alias_file = "aliases/standard_name_lookup.csv"
 
 [fields.street_name]
 normalize_ordinals = true

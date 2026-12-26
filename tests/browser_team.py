@@ -172,7 +172,8 @@ def team(browser):
     lead.get_by_text("Publish a queue", exact=True).click()
     lead.locator('input[type="file"]').set_input_files({
         "name": "second.csv", "mimeType": "text/csv",
-        "buffer": b"id_l,id_r,name_l,name_r\n101,102,Chris,Christine\n",
+        "buffer": (b"id_l,id_r,name_l,name_r,gamma_name,gamma_name_label\n"
+                   b"101,102,Chris,Christine,1,Similar\n103,104,Leslie,Leslie,2,Exact\n"),
     })
     lead.get_by_role("button", name="Publish queue").click()
     expect(lead.locator("#filename")).to_have_text("second.csv")
@@ -184,6 +185,24 @@ def team(browser):
     expect(reset.locator("#filename")).to_have_text("second.csv")
     expect(reset.locator("tr.identifier td").first).to_have_text("101")
     expect(waiting.locator("#filename")).to_have_text("December trial")
+    # A filter belongs only to the reviewer who applies it.
+    click(reset, "filters")
+    reset.get_by_role("combobox", name="Name", exact=True).click()
+    reset.get_by_role("option", name="Exact", exact=True).click()
+    reset.get_by_text("Choose one or more Splink labels", exact=False).click()
+    reset.get_by_role("button", name="Apply filters").click()
+    expect(reset.locator("#number")).to_have_text("2")
+    expect(reset.locator("#lock")).to_contain_text("Locked here")
+    expect(reset.locator("#scope-size")).to_have_text("1 pair")
+    expect(lead.locator("#selection")).to_be_hidden()
+    click(reset, "work")
+    expect(reset.get_by_text("Available for review · 1 of 1 in this selection")).to_be_visible()
+    reset.keyboard.press("Escape")
+    click(reset, "needs_review")
+    expect(reset.locator("#reviewed")).to_have_text("1 reviewed")
+    click(lead, "skip")
+    expect(lead.locator("#number")).to_have_text("2")
+    expect(lead.locator("#status")).to_have_text("Needs review")
 
 
 if __name__ == "__main__":

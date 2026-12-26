@@ -95,8 +95,9 @@ def show_work():
             elif store.role == "supervisor":
                 _workload(review)
             else:
-                pending = sorted(store.pending(review.queue.key, len(review.queue)))
-                st.write(f"Available for review · {len(pending):,} of {len(review.queue):,}")
+                pending = sorted(review.available_positions())
+                scope = " in this selection" if review.filters else ""
+                st.write(f"Available for review · {len(pending):,} of {len(review.positions):,}{scope}")
                 if pending:
                     pos = st.selectbox("Available pair", pending, format_func=lambda i: str(i+1))
                     if st.button("Open pair", type="primary"):

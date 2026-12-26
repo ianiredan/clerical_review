@@ -14,3 +14,4 @@ local/
 !aliases/street-types.example.csv
 !examples/review-hints.csv
 *.queues.key
+!examples/comparison-filters.csv

@@ -27,9 +27,16 @@ Choose `id_l` and `id_r` as identifiers. Cluster A has three candidate pairs and
 | `source_dataset_l`, `source_dataset_r` | These name the record columns, distinguish keys reused across sources and appear in the export. |
 | `cluster_id` | Groups both records under one ID. Omit it for ordinary pair review. |
 | `cluster_id_l`, `cluster_id_r` | A side-specific column overrides the shared ID for that side, even when the cell is blank. Blank IDs have no membership. |
+| `gamma_*`, `gamma_*_label` | Optional comparison levels and descriptions for filtering prediction pairs. |
 | `match_probability`, `match_weight` | Optional model scores. Pairwise hides both until you choose to see them. |
 
-Selected identifiers come first. Selecting one side of a paired field places the whole field at the top. Pairwise aligns identifiers with different names in selection order. It ignores other unpaired columns unless they supply cluster IDs or scores.
+Selected identifiers come first. Selecting one side of a paired field places the whole field at the top. Pairwise aligns identifiers with different names in selection order. It ignores other unpaired columns unless they supply cluster IDs, scores or comparison metadata.
+
+### Splink comparison labels
+
+Keep the comparison columns in your CSV or Parquet prediction output. Pairwise groups `gamma_full_name` and `gamma_full_name_label` under **Full name**. It reads the supplied label for each pair. If the label is blank or absent, the numeric level appears as **Gamma 2**, **Gamma 0** or the corresponding value. The meaning of a number depends on the Splink model. When both values are absent, the picker offers **(Missing)**. Comparisons with no usable values are omitted.
+
+Each selected comparison must match at least one of its chosen labels. These filters apply to predictions, since a table of individual cluster members lacks pair-level comparison results. See the [reviewer example](../README.md#filter-pairs-by-splink-comparison).
 
 ### How Pairwise counts members
 

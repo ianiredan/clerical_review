@@ -1,5 +1,6 @@
 // Fixed SVG paths only. All file and reviewer content is inserted as text nodes.
 const icons = {
+  funnel: 'M3 4h18l-7 8v7l-4 2v-9z',
   file: 'M14 2H5v20h14V7z M14 2v6h5 M9 12h6m-6 4h6',
   upload: 'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
   download: 'M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5',
@@ -75,22 +76,35 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   set('#record-b', d.record_b);
   set('#status', d.status);
   get('#status').dataset.decision = d.statusKey;
-  const done = d.count === d.total;
-  const pct = Math.floor(1000 * d.count / d.total) / 10;
+  const filtered = d.filters.length > 0;
+  button('filters').hidden = !d.hasLevels;
+  button('filters').classList.toggle('active', filtered);
+  get('#selection').hidden = !filtered;
+  set('#scope-size', d.scope.toLocaleString() + (d.scope === 1 ? ' pair' : ' pairs'));
+  get('#criteria').replaceChildren();
+  for (const criterion of d.filters) {
+    const tag = document.createElement('span');
+    tag.textContent = criterion;
+    get('#criteria').append(tag);
+  }
+  set('.progress strong', filtered ? 'Filtered progress' : 'Review progress');
+  const done = d.count === d.scope;
+  const pct = Math.floor(1000 * d.count / d.scope) / 10;
   set('#percent', d.count && !pct ? '<0.1%' : pct + '%');
-  get('#bar').max = d.total;
+  get('#bar').max = d.scope;
   get('#bar').value = d.count;
   set('#reviewed', d.count.toLocaleString() + ' reviewed');
-  set('#remaining', (d.total - d.count).toLocaleString() + ' remaining');
-  set('#notice', (done ? 'Review complete. ' : '') + d.notice);
+  set('#remaining', (d.scope - d.count).toLocaleString() + ' remaining');
+  const completion = filtered ? 'Selection complete. ' : 'Review complete. ';
+  set('#notice', (done ? completion : '') + d.notice);
   button('undo').disabled = !d.undoSize;
   button('undo').lastChild.textContent = d.undoSize > 1 ? 'Undo ' + d.undoSize : 'Undo';
   button('undo').title = d.undoSize > 1 ? 'Undo all ' + d.undoSize + ' cluster decisions (U)' : 'Undo last decision (U)';
-  button('export').disabled = !d.count;
-  button('previous').disabled = d.number === 1;
-  button('next').disabled = d.number === d.total;
-  button('skip').disabled = done || (d.total - d.count === 1 && d.statusKey === 'unreviewed');
-  get('#jump').disabled = d.total === 1;
+  button('export').disabled = !d.fileCount;
+  button('previous').disabled = d.number === d.firstPair;
+  button('next').disabled = d.number === d.lastPair;
+  button('skip').disabled = done || (d.scope - d.count === 1 && d.statusKey === 'unreviewed');
+  get('#jump').disabled = d.scope === 1;
   const team = d.role !== 'solo', supervisor = d.role === 'supervisor';
   button('import').lastChild.textContent = team ? 'Queues' : 'Import';
   button('import').title = team ? 'Choose a shared review queue' : 'Import predictions';
@@ -207,7 +221,8 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
   }
   const jump = get('#jump-dialog'), destination = get('#destination');
   destination.max = d.total;
-  set('#range', 'Pair number (1–' + d.total.toLocaleString() + ')');
+  set('#range', 'Pair number (1–' + d.total.toLocaleString() + ')' +
+      (filtered ? ' · Within active filters' : ''));
   get('#jump').onclick = () => {
     destination.value = d.number;
     jump.showModal();

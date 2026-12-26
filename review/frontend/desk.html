@@ -11,6 +11,7 @@
     <span class="subtitle">Clerical review</span>
     <span class="spacer"></span>
     <span class="dataset"><i data-icon="file"></i><span id="filename"></span></span>
+    <button data-action="filters" hidden><i data-icon="funnel"></i>Filter pairs</button>
     <button data-action="work" title="Shared queue, audit history and account"><i data-icon="person"></i>Work</button>
     <button data-action="import"><i data-icon="upload"></i>Import</button>
     <button data-action="export"><i data-icon="download"></i>Export CSV</button>
@@ -36,6 +37,10 @@
       <div class="line counts"><span id="reviewed"></span><span id="remaining"></span></div>
     </div>
     <section class="panel sheet" aria-label="Record comparison">
+      <div id="selection" hidden>
+        <strong id="scope-size"></strong><div id="criteria"></div>
+        <button data-action="clear_filters">Clear filters</button>
+      </div>
       <div id="cluster-links" aria-label="Cluster membership" hidden></div>
       <div class="legend">
         <span class="exact">Exact</span>

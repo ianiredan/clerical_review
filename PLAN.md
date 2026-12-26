@@ -1,6 +1,6 @@
 # Pairwise development plan
 
-**Status on 13 December 2026** · The Phase 1 prototype is complete. Pairwise supports solo and shared review of Splink candidate pairs and clusters on SQLite. The current release is suitable for evaluation on a trusted host with synthetic records. Production deployment with voter information remains a separate milestone.
+**Status on 26 December 2026** · The Phase 1 prototype is complete. Pairwise supports solo and shared review of Splink candidate pairs and clusters on SQLite. The current release is suitable for evaluation on a trusted host with synthetic records. Production deployment with voter information remains a separate milestone.
 
 Pairwise takes prediction or cluster files as input and returns human decisions for each reviewed pair. Splink runs separately. The goal is to let reviewers work through hundreds of comparisons a day while preserving source values, explaining decisions and preventing conflicting edits.
 
@@ -11,6 +11,7 @@ Pairwise takes prediction or cluster files as input and returns human decisions 
 | Area | Current behaviour |
 | --- | --- |
 | Import and identity | Reads CSV and Parquet, detects `_l` and `_r` fields and accepts composite identifiers for each side. A file digest and queue position identify each pair. Reopening identical bytes restores its history. |
+| Comparison filters | Reviewers can combine Splink labels and numeric levels per tab. Original file positions identify pairs throughout navigation, locking and filtered cluster saves. |
 | Comparison | Shows identifiers first without highlighting. Colours and character edits distinguish agreement, disagreement and missing values. Field order, labels, linked alias lists, nicknames, numbered street hints (`1 = 1st = First`), formatting and date checks are configurable. |
 | Pair review | Supports comments, four decision actions, keyboard shortcuts, progress, direct navigation, skipping, automatic advance, revisions and undo. Match probability and weight stay hidden until requested. |
 | Cluster review | Accepts paired predictions or one row per cluster member. Shows one row per member, pins the reference and places each candidate pair’s checkbox beside its record. Counts members and flags uncertain counts. Reviewers can preview and save multiple matches and non-matches together, then undo the batch as one action. |
@@ -35,6 +36,7 @@ The application uses Python 3.11+ with pip and venv. [requirements.txt](requirem
 | --- | --- |
 | Streamlit screens and browser controls | [app.py](app.py), [ui.py](review/ui.py), [work_ui.py](review/work_ui.py), [queue_ui.py](review/queue_ui.py), [cluster_ui.py](review/cluster_ui.py), [frontend](review/frontend/) |
 | File ingestion and synthetic examples | [ingest.py](review/ingest.py) uses pandas, DuckDB and PyArrow. [demo.py](review/demo.py) builds the pair and cluster demos. |
+| Pair filtering | [filters.py](review/filters.py) indexes Splink comparison levels and combines selections. [workflow.py](review/workflow.py) restricts navigation to matching positions. |
 | Comparison and hints | [comparison.py](review/comparison.py) uses RapidFuzz. [fields.py](review/fields.py), [rules.py](review/rules.py), [ordinals.py](review/ordinals.py) and [aliases.py](review/aliases.py) apply [fields.toml](fields.toml). |
 | Queue and cluster decisions | [workflow.py](review/workflow.py), [clusters.py](review/clusters.py), [batch.py](review/batch.py) |
 | Accounts, transactions and review history | [accounts.py](review/accounts.py), [database.py](review/database.py), [store.py](review/store.py) |
@@ -42,7 +44,7 @@ The application uses Python 3.11+ with pip and venv. [requirements.txt](requirem
 
 ## Verification baseline
 
-On 13 December 2026, **210 automated tests passed** on Python 3.13.2 with pytest. The [test suite](tests/) covers shared publication, queue selection, import fidelity, comparison rules, cluster membership, batch rollback, concurrent claims, stale writes, supervisor decisions, audit protections and session recovery.
+On 26 December 2026, **219 automated tests passed** on Python 3.13.2 with pytest. The [test suite](tests/) covers shared publication, queue selection, import fidelity, comparison rules, cluster membership, batch rollback, concurrent claims, stale writes, supervisor decisions, audit protections and session recovery.
 
 The separate [solo](tests/browser_smoke.py) and [team](tests/browser_team.py) browser checks exercise the rendered workflows. Run them against disposable databases using the [test instructions](docs/setup.md#run-the-tests). These checks cover functional behaviour. Sustained reviewer throughput, larger queues and production recovery still need validation.
 

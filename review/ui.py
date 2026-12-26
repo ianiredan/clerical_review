@@ -1,4 +1,5 @@
 """Translate workflow state into a single Streamlit component, one pair at a time."""
+from copy import copy
 from pathlib import Path
 from sqlite3 import Error as DatabaseError
 
@@ -7,6 +8,7 @@ import streamlit as st
 from .comparison import source_text
 from .database import WorkError
 from .fields import DEFAULT, FieldProfile, display_fields, load_profile
+from .filters import matching_positions
 from .resume import tabs
 from .store import SQLiteStore
 from .workflow import LABELS, Review
@@ -77,7 +79,14 @@ def view(review: Review, drafts: dict, profile: FieldProfile = DEFAULT) -> dict:
         "name": queue.name, "key": queue.key, "version": review.version,
         "clusters": review.membership.summaries(review.position),
         "number": review.position + 1, "total": len(queue),
-        "count": len(review.reviewed), "notice": review.notice,
+        "hasLevels": bool(review.levels),
+        "filters": [f"{profile.label(name)} · {', '.join(choices)}"
+                    for name, choices in review.filters.items()],
+        "firstPair": review.positions[0] + 1, "lastPair": review.positions[-1] + 1,
+        "scope": len(review.positions), "fileCount": len(review.reviewed),
+        "count": (len(review.reviewed) if review.allowed is None
+                  else len(review.reviewed.intersection(review.allowed))),
+        "notice": review.notice,
         "status": status, "statusKey": status_key,
         "comment": comment, "cleanup": cleanup,
         "probability": source_text(record.get("match_probability")),
@@ -108,7 +117,7 @@ def on_action():
         review.version += 1
         return
     try:
-        if action in ("import", "export", "work", "supervise"):
+        if action in ("import", "export", "work", "supervise", "filters"):
             state.modal = action
             if action in ("export", "supervise"):
                 review.refresh()
@@ -132,6 +141,40 @@ def on_action():
         state.drafts.pop(pos, None)
     elif action == "undo":
         state.drafts.pop(review.position, None)
+
+
+@st.dialog("Filter pairs")
+def comparison_filters():
+    """Preview a combination of Splink levels before moving the reviewer's lock."""
+    state = st.session_state
+    review = state.review
+    profile = state.get("field_profile", DEFAULT)
+    st.caption("Choose one or more Splink labels for each comparison. A pair must meet "
+               "every comparison you select. Leave a field blank to include all levels.")
+    selection = {}
+    for index, (name, level) in enumerate(review.levels.items()):
+        choices = st.multiselect(
+            profile.label(name), level.options, default=review.filters.get(name, ()),
+            placeholder="All levels", key=f"levels_{review.queue.key}_{review.version}_{index}",
+        )
+        if choices:
+            selection[name] = tuple(choices)
+    positions = matching_positions(review.levels, selection, len(review.queue))
+    size = len(positions)
+    st.text(f"{size:,} of {len(review.queue):,} pairs in this selection")
+    if not size:
+        st.info("No pairs match. Remove a label or choose another combination.")
+    if st.button("Apply filters", type="primary", disabled=not size):
+        try:
+            # Keep the current desk intact if acquiring a new lease fails.
+            updated = copy(review)
+            updated.set_filters(selection)
+            state.review = updated
+            st.rerun()
+        except WorkError as error:
+            st.error(str(error))
+        except DatabaseError:
+            st.error("Could not update the queue. Check database access and retry.")
 
 
 def render():

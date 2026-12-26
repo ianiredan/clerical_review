@@ -1,0 +1,6 @@
+cluster_id,id_l,id_r,full_name_l,full_name_r,address_l,address_r,gamma_full_name,gamma_full_name_label,gamma_address,gamma_address_label,match_probability,match_weight
+A,001,101,Sam Hart,Samantha Hart,14 Cedar Ave,14 Cedar Ave,1,Similar name,2,Exact address,0.96,4.58
+A,001,102,Sam Hart,Sam Hart,14 Cedar Ave,14 Cedar Ave,2,Exact name,2,Exact address,0.98,5.61
+A,001,103,Sam Hart,Sam Hart,14 Cedar Ave,20 Oak Rd,2,Exact name,0,Different address,0.55,0.29
+B,002,104,Lee Park,Lee Park,8 Pine St,8 Pine St,2,Exact name,2,Exact address,0.93,3.73
+B,002,105,Lee Park,Lea Park,8 Pine St,8 Pine St,1,Similar name,2,Exact address,0.78,1.83

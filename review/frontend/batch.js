@@ -69,7 +69,7 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
     add(line, 'span', item.name);
     const badge = add(line, 'span', item.status, 'badge ' + item.kind);
     if (item.detail) add(box, 'small', item.detail);
-    if (d.note) {
+    if (d.note && !item.excluded) {
       add(box, 'small', 'Probability ' + (item.match_probability ?? '—') +
           '  ·  Weight ' + (item.match_weight ?? '—'), 'score');
     }
@@ -103,12 +103,13 @@ export default function({parentElement: root, data: d, setTriggerValue}) {
     // A record with multiple links takes the rank of its best pair. Keep the
     // reference pinned and include context records without an internal pair.
     const order = new Set();
+    const orderByScore = new Set([...d.ranking, ...controls.keys()]);
     if (state.reveal && d.ranking.length) {
       for (const pos of d.ranking) order.add(controls.get(pos).member);
     }
     for (const index of records.keys()) order.add(index);
     for (const index of order) if (index !== reference) body.append(records.get(index).row);
-    const pairs = state.reveal && d.ranking.length ? d.ranking : controls.keys();
+    const pairs = state.reveal && d.ranking.length ? orderByScore : controls.keys();
     for (const pos of pairs) {
       const {box, member} = controls.get(pos);
       records.get(member).title.append(box);

@@ -386,6 +386,62 @@ def smoke(page, port, screenshot):
     planner.get_by_text("Save 3 decisions", exact=True).click()
     expect(pair).to_have_text("4")
 
+    # Filter by two Splink descriptions, retaining original positions and locks.
+    expect(page.locator('[data-action="filters"]')).to_be_hidden()
+    page.locator('[data-action="import"]').click()
+    page.locator('input[type="file"]').set_input_files({
+        "name": "comparisons.csv", "mimeType": "text/csv",
+        "buffer": (Path(__file__).parents[1] / "examples/comparison-filters.csv").read_bytes(),
+    })
+    page.get_by_text("Open queue", exact=True).click()
+    expect(page.locator("#filename")).to_have_text("comparisons.csv")
+    page.locator('#comment').fill("Draft on unfiltered pair")
+    page.get_by_role("button", name="Filter pairs", exact=True).click()
+
+    def select_level(field, option):
+        page.get_by_role("combobox", name=field, exact=True).click()
+        page.get_by_role("option", name=option, exact=True).click()
+        page.get_by_text("Choose one or more Splink labels", exact=False).click()
+
+    select_level("Full name", "Exact name")
+    expect(page.get_by_text("3 of 5 pairs in this selection")).to_be_visible()
+    select_level("Address", "Exact address")
+    expect(page.get_by_text("2 of 5 pairs in this selection")).to_be_visible()
+    if screenshot:
+        page.screenshot(path=str(Path(screenshot).with_name("filters.png")))
+    page.get_by_role("button", name="Apply filters").click()
+    expect(pair).to_have_text("2")
+    expect(page.locator("#total")).to_have_text("5")
+    expect(page.locator("#scope-size")).to_have_text("2 pairs")
+    expect(page.locator("#remaining")).to_have_text("2 remaining")
+    expect(page.locator("#criteria")).to_contain_text("Exact name")
+    expect(page.locator("#criteria")).to_contain_text("Exact address")
+    expect(page.locator('[data-action="previous"]')).to_be_disabled()
+    if screenshot:
+        page.screenshot(path=str(Path(screenshot).with_name("filtered.png")))
+    page.reload()
+    expect(pair).to_have_text("2")
+    page.get_by_text("View cluster A", exact=True).click()
+    expect(grid.get_by_role("checkbox")).to_have_count(1)
+    expect(grid.get_by_text("Outside filters", exact=True)).to_have_count(2)
+    grid.get_by_label("Match pair 2", exact=True).check()
+    planner.get_by_text("Save 1 decision", exact=True).click()
+    expect(pair).to_have_text("4")
+    expect(page.locator("#remaining")).to_have_text("1 remaining")
+    expect(page.locator('[data-action="next"]')).to_be_disabled()
+    page.keyboard.press("ArrowLeft")
+    expect(pair).to_have_text("2")
+    page.keyboard.press("n")
+    expect(pair).to_have_text("4")
+    page.get_by_role("button", name="Clear filters", exact=True).click()
+    expect(page.locator("#selection")).to_be_hidden()
+    expect(page.locator("#remaining")).to_have_text("4 remaining")
+    page.keyboard.press("g")
+    target.fill("1")
+    target.press("Enter")
+    expect(pair).to_have_text("1")
+    expect(page.locator("#comment")).to_have_value("Draft on unfiltered pair")
+
 
 
 if __name__ == "__main__":

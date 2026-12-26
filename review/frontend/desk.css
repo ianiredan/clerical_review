@@ -55,6 +55,12 @@ progress::-moz-progress-bar {background:var(--brand)}
 .counts {color:var(--muted);font-size:12px}
 .panel {background:white;border:1px solid var(--edge);border-radius:12px;box-shadow:0 2px 4px #1b304508;overflow:hidden}
 .sheet {align-self:start}
+button.active {background:#eef5ff;border-color:#9fbfec;color:#194f98}
+#selection,#criteria {display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+#selection {background:#eef5ff;color:#204e8e;border-bottom:1px solid var(--edge);padding:7px 18px;font-size:13px}
+#criteria {flex:1;min-width:120px}
+#criteria span {background:white;border:1px solid #c8dcf7;border-radius:6px;padding:3px 8px;overflow-wrap:anywhere}
+#selection button {height:29px;font-size:12px;color:#194f98;border-color:#b5cbed}
 #cluster-links {border-bottom:1px solid var(--edge)}
 .cluster-summary {display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;padding:6px 18px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .cluster-summary + .cluster-summary {border-top:1px solid var(--edge)}

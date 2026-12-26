@@ -42,14 +42,15 @@ class Repository(Protocol):
 
     def reviewed(self, key: str) -> set[int]: ...
     def pending(self, key: str, size: int) -> set[int]: ...
-    def claim_next(self, key: str, start: int, size: int) -> tuple[int, Pair]: ...
+    def claim_next(self, key: str, start: int, size: int,
+                   allowed: frozenset[int] | None = None) -> tuple[int, Pair]: ...
     def open_pair(self, key: str, pos: int, *, edit: bool = False) -> Pair: ...
     def inspect(self, key: str, pos: int) -> Pair: ...
     def save(self, key: str, pos: int, decision: Decision, expected: int) -> None: ...
     def inspect_many(self, key: str, positions: Iterable[int]) -> dict[int, Pair]: ...
     def save_batch(self, key: str, label: str, decisions: dict[int, Decision],
                    snapshot: dict[int, Pair]) -> None: ...
-    def last_action(self, key: str) -> tuple[int, int]: ...
+    def last_action(self, key: str, allowed: frozenset[int] | None = None) -> tuple[int, int]: ...
     def undo(self, key: str, expected: int) -> int | None: ...
     def release(self) -> None: ...
     def results(self, key: str) -> list[dict]: ...
@@ -73,14 +74,14 @@ class SQLiteStore(Database):
                 (key,),
             )}
 
-    def _available(self, db, key, size):
+    def _available(self, db, key, size, allowed=None):
         """Pairs are implicit in the imported file. Exclude saved rows and other sessions."""
         unavailable = db.execute(
             """SELECT position FROM revisions WHERE dataset=? AND undone_at IS NULL
                UNION ALL SELECT position FROM leases WHERE dataset=? AND session<>? AND expires>?""",
             (key, key, self.session, self.clock()),
         )
-        available = set(range(size))
+        available = set(range(size) if allowed is None else allowed)
         available.difference_update(row[0] for row in unavailable)
         return available
 
@@ -96,15 +97,17 @@ class SQLiteStore(Database):
                 )}
             return self._available(db, key, size)
 
-    def claim_next(self, key, start, size):
+    def claim_next(self, key, start, size, allowed=None):
         """Choose and lock in one transaction, even when several reviewers arrive together."""
         with self.access("reviewer", write=True) as db:
-            available = self._available(db, key, size)
+            available = self._available(db, key, size, allowed)
             if available:
                 pos = min(available, key=lambda i: (i - start - 1) % size)
             else:
                 # Keep the comparison visible when the queue is finished or fully locked.
                 pos = max(start, 0)
+                if allowed is not None and pos not in allowed:
+                    pos = min(allowed)
             return pos, self._open(db, key, pos)
 
     def _pair(self, db, key, pos):
@@ -226,15 +229,19 @@ class SQLiteStore(Database):
             (key, self.actor),
         ).fetchone()
 
-    def last_action(self, key):
+    def last_action(self, key, allowed=None):
+        """Disable undo if any part of the last save lies outside the current filter."""
         with self.access() as db:
             last = self._latest(db, key)
-            if not last:
+            if not last or (allowed is not None and last["position"] not in allowed):
                 return 0, 0
             size = 1
             if last["batch_id"]:
-                size = db.execute("SELECT count(*) FROM revisions WHERE batch_id=?",
-                                  (last["batch_id"],)).fetchone()[0]
+                positions = db.execute("SELECT position FROM revisions WHERE batch_id=?",
+                                       (last["batch_id"],)).fetchall()
+                if allowed is not None and any(row[0] not in allowed for row in positions):
+                    return 0, 0
+                size = len(positions)
             return last["id"], size
 
     def undo(self, key, expected=None):

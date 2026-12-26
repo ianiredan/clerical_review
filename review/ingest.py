@@ -42,6 +42,12 @@ class Queue:
         return {name: self.rows[name].iat[position] for name in self.rows.columns}
 
 
+def gamma_columns(columns) -> tuple[str, ...]:
+    """Find prediction metadata without reclassifying paired record fields."""
+    return tuple(col for col in columns if col.startswith("gamma_")
+                 and col[6:].removesuffix("_label") and not col.endswith(("_l", "_r")))
+
+
 def paired_fields(columns: list[str]) -> tuple[str, ...]:
     if any(not name.strip() for name in columns):
         raise ImportProblem("Every column needs a header.")
@@ -169,7 +175,7 @@ def load_queue(name: str, raw: bytes, identifiers: tuple[str, ...] | None = None
     export_ids = tuple(dict.fromkeys((*sources, *identifiers)))
     selected = {f"{field}_{side}" for field in schema.fields for side in "lr"}
     selected.update(export_ids)
-    selected.update((*SCORES, *CLUSTER_COLUMNS))
+    selected.update((*SCORES, *CLUSTER_COLUMNS, *gamma_columns(schema.header)))
     if schema.member_file:
         selected = {*schema.fields, "cluster_id"}
     columns = [col for col in schema.header if col in selected]

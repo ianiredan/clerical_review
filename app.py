@@ -6,7 +6,7 @@ from review.cluster_ui import show_cluster
 from review.database import database_path
 from review.fields import DEFAULT
 from review.queue_ui import choose_queue, import_file, start_queue
-from review.ui import render, start_session
+from review.ui import comparison_filters, render, start_session
 from review.work_ui import require_login, show_work, supervisor_decision
 
 
@@ -15,6 +15,8 @@ def export_file():
     review = st.session_state.review
     st.write(f"Export {len(review.reviewed):,} reviewed pairs with match decisions, "
              "cleanup flags and comments.")
+    if review.filters:
+        st.caption("Export includes all reviewed pairs in the file, including those outside your filters.")
     if review.queue.identifiers:
         st.text("Included identifiers · " + ", ".join(review.queue.identifiers))
     else:
@@ -40,7 +42,9 @@ require_login(state.store)
 start_queue()
 render()
 modal = state.pop("modal", None)
-if modal == "work":
+if modal == "filters":
+    comparison_filters()
+elif modal == "work":
     show_work()
 elif modal == "supervise":
     supervisor_decision()
