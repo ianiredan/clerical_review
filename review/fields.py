@@ -92,13 +92,14 @@ def layout(queue: Queue, profile: FieldProfile = DEFAULT):
     keys = dict.fromkeys(col[:-2] for col in queue.identifiers if col[:-2] != "source_dataset")
     for name in keys:
         if name in queue.fields:
-            yield Field(profile.label(name), name + "_l", name + "_r")
+            yield Field(queue.id_labels.get(name) or profile.label(name), name + "_l", name + "_r")
 
     unpaired = [col for col in queue.identifiers if col[:-2] not in queue.fields]
     left = [col for col in unpaired if col.endswith("_l")]
     right = [col for col in unpaired if col.endswith("_r")]
     for a, b in zip_longest(left, right):
-        label = " / ".join(profile.label(col[:-2]) for col in (a, b) if col)
+        label = " / ".join(queue.id_labels.get(col[:-2]) or profile.label(col[:-2])
+                           for col in (a, b) if col)
         yield Field(label, a, b)
 
     available = set(queue.fields) - keys.keys() - {"source_dataset"}

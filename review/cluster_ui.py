@@ -6,7 +6,7 @@ import streamlit as st
 
 from .batch import Batch, scores
 from .clusters import Cluster
-from .database import WorkError
+from .database import QueueChanged, WorkError
 from .workflow import LABELS
 from .fields import FieldProfile, compare_field
 
@@ -107,6 +107,8 @@ def _decisions(cluster, batch, profile, reference):
     if not readonly and event and event.get("key") == key and "batch_error" not in state:
         try:
             review.decide_cluster(batch, event.get("matches"), event.get("none"), state.drafts)
+        except QueueChanged:
+            st.rerun()
         except WorkError as error:
             state.batch_error = (key, str(error))
         except DatabaseError:
@@ -154,6 +156,9 @@ def show_cluster(cluster: Cluster, profile: FieldProfile, batch: Batch):
         format_func=lambda pos: pair_title(cluster, pos, reviewed),
     )
     if open_col.button("Open pair", width="stretch"):
-        review.act("go_to", pair_number=position + 1)
+        try:
+            review.act("go_to", pair_number=position + 1)
+        except QueueChanged:
+            pass  # Reload the edited queue or return to the picker on the full rerun.
         st.rerun()
     _decisions(cluster, batch, profile, reference)

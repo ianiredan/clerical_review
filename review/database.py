@@ -15,6 +15,38 @@ class WorkError(Exception):
     """An expected workflow conflict with a message safe to display."""
 
 
+class QueueChanged(WorkError):
+    """The queue was edited, removed or republished while a user was working."""
+
+
+def publication_version(db, dataset):
+    """Use the latest immutable queue event as an optimistic concurrency token."""
+    row = db.execute("""SELECT coalesce((SELECT max(id) FROM audit_events
+                      WHERE dataset=q.dataset AND position=-1), 0)
+                      FROM shared_queues q WHERE q.dataset=?""", (dataset,)).fetchone()
+    return row[0] if row else None
+
+
+def current_publication(db, queue):
+    """A re-upload after deletion must never inherit an earlier tab's drafts."""
+    version = publication_version(db, queue.key)
+    if version != queue.publication and db.execute(
+        """SELECT 1 FROM audit_events WHERE dataset=? AND position=-1
+           AND action='queue_deleted' AND id>?""", (queue.key, queue.publication)
+    ).fetchone():
+        return None
+    return version
+
+
+def check_publication(db, dataset, expected):
+    """Reject stale writes, including after a delete and identical republication."""
+    current = publication_version(db, dataset)
+    if current is None:
+        raise QueueChanged("Queue unavailable. Refresh the list and choose another queue.")
+    if current != expected:
+        raise QueueChanged("The queue changed. Reopen it and check the latest settings.")
+
+
 def database_path():
     default = Path(__file__).resolve().parents[1] / "local" / "decisions.sqlite3"
     return Path(os.environ.get("REVIEW_DB", default)).expanduser()
@@ -126,6 +158,7 @@ class Database:
         self.role = "solo"
         self.import_key = None
         self.credential = None
+        self.publications = {}
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with self.connection() as db:
             db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
@@ -181,7 +214,7 @@ class Database:
         return bool(user and self.credential == self._fingerprint(user))
 
     @contextmanager
-    def access(self, *roles, write=False):
+    def access(self, *roles, write=False, dataset=None):
         with self.connection(write=write) as db:
             if not write:
                 db.execute("BEGIN")
@@ -189,6 +222,8 @@ class Database:
                 raise WorkError("Sign in again to continue.")
             if roles and self.role not in roles:
                 raise WorkError("Your role cannot perform this action.")
+            if dataset in self.publications:
+                check_publication(db, dataset, self.publications[dataset])
             yield db
 
     def log(self, db, key, pos, action, **details):

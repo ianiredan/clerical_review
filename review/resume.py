@@ -7,6 +7,7 @@ import secrets
 from threading import Lock
 import time
 
+from .database import current_publication
 from .store import SQLiteStore
 from .workflow import Review
 
@@ -68,10 +69,15 @@ class TabSessions:
         with store.connection() as db:
             if not previous.authorized(db):
                 return None
+            if tab.review and tab.review.queue.publication is not None:
+                if current_publication(db, tab.review.queue) is None:
+                    # A withdrawn queue must not be restored from a browser checkpoint.
+                    tab.review, tab.drafts, tab.only_changes = None, {}, False
         # Transfer the tab's lease identity. A stale Streamlit connection loses access.
         store.actor, store.role = previous.actor, previous.role
         store.credential, store.import_key = previous.credential, previous.import_key
         store.session = previous.session
+        store.publications = previous.publications.copy()
         previous.invalidate()
         tab.store = store
         if tab.review:

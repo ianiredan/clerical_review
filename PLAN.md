@@ -15,7 +15,7 @@ Pairwise takes prediction or cluster files as input and returns human decisions 
 | Comparison | Shows identifiers first without highlighting. Colours and character edits distinguish agreement, disagreement and missing values. Field order, labels, linked alias lists, nicknames, numbered street hints (`1 = 1st = First`), formatting and date checks are configurable. |
 | Pair review | Supports comments, four decision actions, keyboard shortcuts, progress, direct navigation, skipping, automatic advance, revisions and undo. Match probability and weight stay hidden until requested. |
 | Cluster review | Accepts paired predictions or one row per cluster member. Shows one row per member, pins the reference and places each candidate pair’s checkbox beside its record. Counts members and flags uncertain counts. Reviewers can preview and save multiple matches and non-matches together, then undo the batch as one action. |
-| Shared library | A supervisor publishes one encrypted copy and a fixed identifier selection per file. Reviewers choose a named queue and see team progress. Duplicate digests and reused names are rejected. |
+| Shared library | Supervisors publish one encrypted copy per file and can rename queues, change ID columns and set display labels. Deleting a queue removes its upload, locks and saved selections while retaining review and audit history. Reviewers choose a named queue and see team progress. Duplicate digests and reused names are rejected. |
 | Shared queue | Local reviewer and supervisor accounts share work automatically. Claiming a pair acquires an exclusive 15-minute lock in the same transaction. Each reviewer session holds at most one lock. Supervisors can monitor workloads without assigning pairs. |
 | Supervision and audit | Supervisors can resolve referrals, issue a final ruling on a reviewed pair and reopen a decision with a reason. The original assessment remains available. SQLite records review, lock and supervisor events alongside the changes they describe. |
 | Returning to work | A same-tab reload can restore the session, queue, current pair and active lock. A fresh login restores the last selected shared queue. Users can clear their selection without deleting team data. |
@@ -44,7 +44,7 @@ The application uses Python 3.11+ with pip and venv. [requirements.txt](requirem
 
 ## Verification baseline
 
-On 26 December 2026, **222 automated tests passed** on Python 3.13.2 with pytest. The [test suite](tests/) covers shared publication, queue selection, import fidelity, comparison rules, cluster membership, batch rollback, concurrent claims, stale writes, supervisor decisions, audit protections and session recovery.
+On 26 December 2026, **227 automated tests passed** on Python 3.13.2 with pytest. The [test suite](tests/) covers shared publication, queue maintenance and selection, import fidelity, comparison rules, cluster membership, batch rollback, concurrent claims, stale writes, supervisor decisions, audit protections and session recovery.
 
 The separate [solo](tests/browser_smoke.py) and [team](tests/browser_team.py) browser checks exercise the rendered workflows. Run them against disposable databases using the [test instructions](docs/setup.md#run-the-tests). These checks cover functional behaviour. Sustained reviewer throughput, larger queues and production recovery still need validation.
 
@@ -62,7 +62,7 @@ Agree on typical and peak file sizes, cluster sizes and concurrent reviewer coun
 
 All workspace accounts can open published queues and export decisions. A separate workspace key protects shared uploads. Queue names, comments, history and audit details remain in plain text. Database administrators can bypass SQLite audit triggers. Tab recovery depends on one running process and retains up to 64 checkpoints for up to one hour.
 
-Define dataset and export permissions, managed sign-in, account revocation, encryption and key recovery, retention, independent audit storage, backup and restore, and monitoring. Plan queue archival and withdrawal, including handling active sessions, and test key rotation and recovery.
+Define dataset and export permissions, managed sign-in, account revocation, encryption and key recovery, retention, independent audit storage, backup and restore, and monitoring. Define retention for deleted queues, backups and exports. Test key rotation and recovery.
 
 **Acceptance check.** Demonstrate access denial across datasets, revocation during an active session, recovery from a backup and independent verification of audit history using synthetic accounts and data.
 

@@ -51,6 +51,14 @@ class Review:
         """Test an original queue position without changing the underlying file order."""
         return self.allowed is None or position in self.allowed
 
+    def update_settings(self, queue: Queue):
+        """Rebuild ID-dependent cluster membership without advancing or reclaiming a pair."""
+        if queue.key != self.queue.key or len(queue) != len(self.queue):
+            raise WorkError("Open the new queue to review a different file.")
+        self.queue = queue
+        self.membership = Membership(queue)
+        self.refresh()
+
     def set_filters(self, selection: Selections):
         """Apply a tab-local selection while keeping identity, drafts and history intact."""
         positions = matching_positions(self.levels, selection, len(self.queue))

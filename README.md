@@ -4,7 +4,7 @@ Pairwise helps you decide whether two records describe the same person. It displ
 
 Open Pairwise and sign in if prompted. If you need to run it on your own computer, follow the [setup guide](docs/setup.md). Use synthetic data for this prototype. Both built-in demos run without Splink.
 
-[Review a pair](#review-your-first-pair) · [Choose or publish a queue](#choose-or-publish-a-queue) · [Filter pairs](#filter-pairs-by-splink-comparison) · [Review a cluster](#review-a-cluster) · [Supervise](#review-referrals-as-a-supervisor) · [Export](#export-decisions)
+[Review a pair](#review-your-first-pair) · [Choose or publish a queue](#choose-or-publish-a-queue) · [Maintain queues](#edit-or-delete-a-shared-queue) · [Filter pairs](#filter-pairs-by-splink-comparison) · [Review a cluster](#review-a-cluster) · [Supervise](#review-referrals-as-a-supervisor) · [Export](#export-decisions)
 
 ## Record linkage and clerical review
 
@@ -34,6 +34,18 @@ A **pair** is two records to compare. A **queue** is the list of pairs in one fi
 Identical files share one history even when renamed. Pairwise rejects duplicate uploads and reused queue names. Publish a changed file under a new name. To continue work from an older installation, publish the exact original file once. Previous private uploads stay private.
 
 **Solo users** choose **Import**, select the file and identifiers, then choose **Open queue**. Keep the original file to resume later. See [file examples and column requirements](docs/files.md).
+
+## Edit or delete a shared queue
+
+As a **supervisor**, open **Queues** or use the signed-in queue picker. Select the queue by name. You can manage it without opening a pair.
+
+**Edit queue** lets you rename the queue, change **Record identifiers** or add **ID labels** using the original upload. For example, choose `roll_l` and `roll_r` and enter `Roll number` under **Label for roll**. Choose **Save changes**. The new heading appears in pair and cluster views for everyone. Clear a label to restore the default. CSV exports keep the original column names and include the selected identifiers for earlier decisions too.
+
+Changing ID columns can change how repeated records are counted in clusters. Pair numbers and saved decisions stay the same. If the settings change while you are reviewing, check the refreshed pair and retry any interrupted decision.
+
+**Delete queue** shows the active lock count and saved pair count. Ask reviewers to finish their current work first. Type the exact queue name and choose **Confirm deletion**. This removes the shared upload, releases its locks and clears that queue from saved selections. Open tabs return to the picker on their next page refresh or review action. Unsaved drafts are lost.
+
+Saved decisions, comments, supervisor rulings and audit events remain in the database. To resume, publish the **identical original file** and select the identifiers again. Copies in backups and previous exports are unaffected.
 
 ## Review your first pair
 

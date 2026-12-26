@@ -110,6 +110,8 @@ def on_action():
     if review.editable:
         state.drafts[pos] = (review.pair.revision, comment, cleanup)
     state.only_changes = event["onlyChanges"]
+    if action == "import":
+        state.pop("maintenance", None)
     if action == "cluster":
         label = event.get("cluster")
         if label in review.membership.labels(pos):

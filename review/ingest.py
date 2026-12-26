@@ -1,7 +1,7 @@
 """Read a prediction queue once per session. Positions are zero-based internally."""
 import csv
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO, TextIOWrapper
 from pathlib import Path
 
@@ -28,6 +28,8 @@ class Queue:
     rows: pd.DataFrame
     identifiers: tuple[str, ...]
     member_file: bool = False
+    id_labels: dict[str, str] = field(default_factory=dict)
+    publication: int | None = None
 
     @property
     def cluster_columns(self) -> tuple[str, ...]:

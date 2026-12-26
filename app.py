@@ -3,7 +3,7 @@
 import streamlit as st
 
 from review.cluster_ui import show_cluster
-from review.database import database_path
+from review.database import QueueChanged, database_path
 from review.fields import DEFAULT
 from review.queue_ui import choose_queue, import_file, start_queue
 from review.ui import comparison_filters, render, start_session
@@ -25,7 +25,11 @@ def export_file():
         st.text("Cluster columns · " + ", ".join(review.queue.cluster_columns))
     st.caption("Pair numbers follow the review queue. Import CSV cells as text "
                "in spreadsheet software to preserve identifiers and avoid formula evaluation.")
-    st.download_button("Download CSV", review.export_csv(),
+    try:
+        data = review.export_csv()
+    except QueueChanged:
+        st.rerun()
+    st.download_button("Download CSV", data,
                        file_name=f"decisions-{review.queue.key[:10]}.csv",
                        mime="text/csv", type="primary", on_click="ignore")
 

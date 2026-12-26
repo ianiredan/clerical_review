@@ -172,8 +172,8 @@ def team(browser):
     lead.get_by_text("Publish a queue", exact=True).click()
     lead.locator('input[type="file"]').set_input_files({
         "name": "second.csv", "mimeType": "text/csv",
-        "buffer": (b"id_l,id_r,name_l,name_r,gamma_name,gamma_name_label\n"
-                   b"101,102,Chris,Christine,1,Similar\n103,104,Leslie,Leslie,2,Exact\n"),
+        "buffer": (b"id_l,id_r,name_l,name_r,gamma_name,gamma_name_label,roll_r\n"
+                   b"101,102,Chris,Christine,1,Similar,0011\n103,104,Leslie,Leslie,2,Exact,0012\n"),
     })
     lead.get_by_role("button", name="Publish queue").click()
     expect(lead.locator("#filename")).to_have_text("second.csv")
@@ -203,6 +203,57 @@ def team(browser):
     click(lead, "skip")
     expect(lead.locator("#number")).to_have_text("2")
     expect(lead.locator("#status")).to_have_text("Needs review")
+
+    # Maintenance applies to the selected publication and preserves prior decisions.
+    click(reset, "import")
+    expect(reset.get_by_role("button", name="Edit queue")).to_have_count(0)
+    expect(reset.get_by_role("button", name="Delete queue")).to_have_count(0)
+    reset.keyboard.press("Escape")
+    click(lead, "import")
+    lead.get_by_role("button", name="Edit queue").click()
+    lead.get_by_label("Queue name", exact=True).fill("Spring trial")
+    lead.get_by_role("combobox", name="Right (_r)", exact=True).click()
+    lead.get_by_role("option", name="roll_r", exact=True).click()
+    lead.get_by_text("ID labels", exact=True).click()
+    lead.get_by_label("Label for roll", exact=True).fill("Roll number")
+    label = lead.get_by_label("Label for id", exact=True)
+    label.fill("Registry ID")
+    label.press("Tab")
+    if len(sys.argv) > 2:
+        lead.screenshot(path=sys.argv[2] + ".edit.png")
+    lead.get_by_role("button", name="Save changes").click()
+    expect(lead.locator("#filename")).to_have_text("Spring trial")
+    expect(lead.locator("tr.identifier th").first).to_have_text("Registry ID")
+    expect(lead.locator("#number")).to_have_text("2")
+    reset.reload()
+    expect(reset.locator("#filename")).to_have_text("Spring trial")
+    expect(reset.locator("tr.identifier th")).to_have_text(["Registry ID", "Roll number"])
+    expect(reset.locator("tr.identifier td").last).to_have_text("0012")
+    expect(reset.locator("#scope-size")).to_have_text("1 pair")
+    expect(reset.locator("#status")).to_have_text("Needs review")
+
+    click(lead, "import")
+    lead.get_by_role("button", name="Delete queue").click()
+    confirm = lead.get_by_role("button", name="Confirm deletion")
+    expect(confirm).to_be_disabled()
+    lead.get_by_role("button", name="Cancel", exact=True).click()
+    lead.get_by_role("button", name="Delete queue").click()
+    entry = lead.get_by_label("Type the queue name to confirm")
+    entry.fill("Spring trial")
+    entry.press("Tab")
+    expect(confirm).to_be_enabled()
+    if len(sys.argv) > 2:
+        lead.screenshot(path=sys.argv[2] + ".delete.png")
+    confirm.click()
+    expect(lead.get_by_text("Queue deleted.", exact=False)).to_be_visible()
+    expect(lead.locator("#filename")).to_have_count(0)
+    click(reset, "refresh")
+    expect(reset.get_by_text("This queue was deleted.", exact=False)).to_be_visible()
+    expect(reset.get_by_role("button", name="Open queue")).to_be_visible()
+    reset.reload()
+    expect(reset.get_by_role("button", name="Open queue")).to_be_visible()
+    reset.get_by_role("button", name="Open queue").click()
+    expect(reset.locator("#filename")).to_have_text("December trial")
 
 
 if __name__ == "__main__":

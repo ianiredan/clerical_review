@@ -99,7 +99,7 @@ class SQLiteStore(Database):
 
     def claim_next(self, key, start, size, allowed=None):
         """Choose and lock in one transaction, even when several reviewers arrive together."""
-        with self.access("reviewer", write=True) as db:
+        with self.access("reviewer", write=True, dataset=key) as db:
             available = self._available(db, key, size, allowed)
             if available:
                 pos = min(available, key=lambda i: (i - start - 1) % size)
@@ -163,7 +163,7 @@ class SQLiteStore(Database):
         """Move a tab's one lease. Browsing a completed review never blocks adjudication."""
         if self.role != "reviewer":
             return self.inspect(key, pos)
-        with self.access("reviewer", write=True) as db:
+        with self.access("reviewer", write=True, dataset=key) as db:
             return self._open(db, key, pos, edit=edit)
 
     def _open(self, db, key, pos, *, edit=False):
@@ -181,7 +181,7 @@ class SQLiteStore(Database):
         return self._pair(db, key, pos)
 
     def save(self, key, position, decision, expected=None):
-        with self.access("solo", "reviewer", write=True) as db:
+        with self.access("solo", "reviewer", write=True, dataset=key) as db:
             pair = self._pair(db, key, position)
             if pair.final:
                 raise WorkError("This pair has a final supervisor decision.")
@@ -205,7 +205,7 @@ class SQLiteStore(Database):
         """Lock the database only for the write. Validate the entire preview before saving."""
         if not decisions or not decisions.keys() <= snapshot.keys():
             raise WorkError("The cluster selection changed. Reopen the cluster.")
-        with self.access("solo", "reviewer", write=True) as db:
+        with self.access("solo", "reviewer", write=True, dataset=key) as db:
             for pos, previous in snapshot.items():
                 pair = self._pair(db, key, pos)
                 if pair != previous:
@@ -245,7 +245,7 @@ class SQLiteStore(Database):
             return last["id"], size
 
     def undo(self, key, expected=None):
-        with self.access("solo", "reviewer", write=True) as db:
+        with self.access("solo", "reviewer", write=True, dataset=key) as db:
             last = self._latest(db, key)
             if expected is not None and expected != (last["id"] if last else 0):
                 raise WorkError("Your review history changed in another tab. Check before undoing.")
@@ -289,7 +289,7 @@ class SQLiteStore(Database):
     def adjudicate(self, key, pos, decision, expected):
         if decision.determination not in ("match", "non_match") or not decision.comment.strip():
             raise WorkError("Choose a final match decision and enter a reason.")
-        with self.access("supervisor", write=True) as db:
+        with self.access("supervisor", write=True, dataset=key) as db:
             pair = self._pair(db, key, pos)
             _check(pair, expected)
             if pair.owner or pair.final or not pair.original or pair.reviewer == self.actor:
@@ -305,7 +305,7 @@ class SQLiteStore(Database):
             self.log(db, key, pos, "supervisor_decision", revision=revision, **asdict(decision))
 
     def reopen(self, key, pos, reason, expected):
-        with self.access("supervisor", write=True) as db:
+        with self.access("supervisor", write=True, dataset=key) as db:
             pair = self._pair(db, key, pos)
             _check(pair, expected)
             if not pair.final or not reason.strip():
@@ -314,7 +314,7 @@ class SQLiteStore(Database):
             self.log(db, key, pos, "reopened", reason=reason)
 
     def results(self, key):
-        with self.access() as db:
+        with self.access(dataset=key) as db:
             return [dict(row) for row in db.execute(
                 """SELECT r.position, coalesce(f.determination,r.determination) AS determination,
                           coalesce(f.cleanup,r.cleanup) AS cleanup, r.comment, r.reviewed_at,

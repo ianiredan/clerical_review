@@ -1,4 +1,5 @@
 """Encrypted source files and compatibility with legacy per-account uploads."""
+from dataclasses import replace
 import json
 import secrets
 
@@ -9,19 +10,27 @@ from .database import WorkError
 from .ingest import ImportProblem, load_queue
 
 
-def seal_upload(key: bytes, identity: str, name: str, raw: bytes, identifiers: tuple[str, ...]) -> bytes:
+def seal_upload(key: bytes, identity: str, name: str, raw: bytes, identifiers: tuple[str, ...],
+                labels: dict[str, str] | None = None) -> bytes:
     """Bind the original bytes and parsing choices to their account or queue digest."""
-    metadata = json.dumps([name, identifiers]).encode()
+    metadata = json.dumps([name, identifiers, labels] if labels else [name, identifiers]).encode()
     nonce = secrets.token_bytes(12)
     return nonce + AESGCM(key).encrypt(nonce, metadata + b"\n" + raw, identity.encode())
 
 
-def read_upload(key: bytes, identity: str, payload: bytes):
+def unpack_upload(key: bytes, identity: str, payload: bytes):
     """Authenticate the complete upload before inspecting its filename or source rows."""
     plaintext = AESGCM(key).decrypt(payload[:12], payload[12:], identity.encode())
     metadata, raw = plaintext.split(b"\n", 1)
-    name, identifiers = json.loads(metadata)
-    return load_queue(name, raw, tuple(identifiers))
+    # Legacy shared queues and private uploads only stored the first two entries.
+    name, identifiers, *extra = json.loads(metadata)
+    return name, raw, tuple(identifiers), extra[0] if extra else {}
+
+
+def read_upload(key: bytes, identity: str, payload: bytes):
+    """Apply the saved ID selection and display labels to the original file."""
+    name, raw, identifiers, labels = unpack_upload(key, identity, payload)
+    return replace(load_queue(name, raw, identifiers), id_labels=labels)
 
 
 def remember(store, name: str, raw: bytes, identifiers: tuple[str, ...]):

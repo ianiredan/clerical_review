@@ -4,10 +4,11 @@ from io import BytesIO
 import pandas as pd
 import pytest
 
-from review.database import WorkError, create_account
+from review.database import QueueChanged, WorkError, create_account
 from review.imports import forget, has_import, recall, remember
 from review.ingest import ImportProblem, load_queue
-from review.library import catalog, forget_choice, last_shared, open_shared, publish
+from review.library import (catalog, delete_queue, edit_queue, forget_choice, last_shared,
+                            open_shared, publish, queue_settings)
 from review.resume import TabSessions
 from review.store import SQLiteStore
 from review.workflow import Review
@@ -318,3 +319,143 @@ def test_racing_publications_share_one_audited_queue(accounts):
     entry, = catalog(leads[0])
     assert results.count(None) == results.count(entry["dataset"]) == 1
     assert len(leads[0].history(entry["dataset"], -1)) == 1
+
+
+def test_edit_ids_rebuilds_membership_and_keeps_decisions_and_locks(accounts):
+    """Re-read unpaired keys from the original bytes without moving any reviews."""
+    from review.ui import view
+
+    lead, alex = accounts("lead"), accounts()
+    raw = (b"cluster_id,registry_l,roll_r,name_l,name_r,gamma_name\n"
+           b"A,001,002,Lee,Li,1\nA,001,003,Lee,Lia,1\n")
+    q = publish(lead, "Original", FILE, raw, ())
+    review = Review(open_shared(alex, q.key), alex)
+    review.set_filters({"name": ("Gamma 1",)})
+    review.act("match", "Retain this", True)
+    assert len(review.membership.cluster("A").members) == 4
+    settings = queue_settings(lead, q.key, q.publication)
+    assert "registry_l" in settings.schema.options("l")
+    assert not settings.identifiers
+    ids = ("registry_l", "roll_r")
+    labels = {"registry": "Registry ID", "roll": "Roll ID"}
+    edit_queue(lead, q.key, settings.version, " New  name ", ids, labels)
+    with pytest.raises(QueueChanged):
+        review.act("non_match")
+    with pytest.raises(QueueChanged):
+        review.export_csv()
+    review.update_settings(last_shared(alex))
+    assert review.position == 1 and review.editable and review.reviewed == {0}
+    assert review.filters == {"name": ("Gamma 1",)}
+    assert review.queue.name == "New name" and review.queue.identifiers == ids
+    cluster = review.membership.cluster("A")
+    assert len(cluster.members) == 3 and cluster.fields[0].label == "Registry ID / Roll ID"
+    field = view(review, {})["fields"][0]
+    assert field["label"] == cluster.fields[0].label and field["status"] == "identifier"
+    exported = pd.read_csv(BytesIO(review.export_csv()), dtype=str).iloc[0]
+    assert exported["registry_l"] == "001" and exported["roll_r"] == "002"
+    assert exported["comment"] == "Retain this" and exported["dataset_sha256"] == q.key
+    assert lead.history(q.key, -1)[0]["action"] == "queue_edited"
+    new = queue_settings(lead, q.key, catalog(lead)[0]["version"])
+    assert new.labels == labels and new.identifiers == ids
+    edit_queue(lead, q.key, new.version, new.title, (), {})
+    assert not last_shared(lead).id_labels and not last_shared(lead).identifiers
+
+
+def test_maintenance_requires_supervisor_and_rejects_stale_updates(accounts):
+    """A stale edit or confirmation cannot affect another supervisor's version."""
+    lead, other, reviewer = accounts("lead"), accounts("lead"), accounts()
+    q = publish(lead, "Original", FILE, RAW, IDS)
+    publish(lead, "Taken", FILE, RAW + b"\n", ())
+    args = (q.key, q.publication)
+    for command, payload in ((queue_settings, ()), (edit_queue, ("Test", (), {})),
+                             (delete_queue, ("Original",))):
+        with pytest.raises(WorkError, match="role"):
+            command(reviewer, *args, *payload)
+    for title, keys, labels in (("  ", IDS, {}), ("taken", IDS, {}), ("Original", IDS, {}),
+                                ("Valid", IDS, {"name": "Wrong"}), ("Valid", IDS, {"id": "X"*81})):
+        with pytest.raises(WorkError):
+            edit_queue(lead, *args, title, keys, labels)
+    with pytest.raises(ImportProblem):
+        edit_queue(lead, *args, "Valid", ("missing_l",), {})
+    with pytest.raises(WorkError, match="exact"):
+        delete_queue(lead, *args, "original")
+    assert len(lead.history(q.key, -1)) == 1
+    edit_queue(other, *args, "Original", IDS, {"id": "Member ID"})
+    with pytest.raises(QueueChanged):
+        edit_queue(lead, *args, "Overwrite", IDS, {})
+    with pytest.raises(QueueChanged):
+        delete_queue(lead, *args, "Original")
+    assert open_shared(lead, q.key).id_labels == {"id": "Member ID"}
+
+
+def test_edit_member_parquet_identifiers_and_clear_label(accounts):
+    """One heading applies to both sides of a cluster membership file."""
+    from review.fields import FieldProfile
+    lead = accounts("lead")
+    frame = pd.DataFrame({"cluster_id": ["G", "G", "G"], "key": ["01", "02", "03"]})
+    q = publish(lead, "Members", "members.parquet", frame.to_parquet(index=False), ())
+    ids = ("key_l", "key_r")
+    with pytest.raises(WorkError):
+        edit_queue(lead, q.key, q.publication, q.name, ids[:1], {})
+    edit_queue(lead, q.key, q.publication, q.name, ids, {"key": " Registry number "})
+    review = Review(last_shared(lead), lead)
+    profile = FieldProfile(labels={"key": "Default ID"})
+    assert review.membership.cluster("G", profile).fields[0].label == "Registry number"
+    assert review.queue.row(1)["key_r"] == "03"
+    edit_queue(lead, q.key, review.queue.publication, q.name, ids, {"key": " "})
+    review.update_settings(last_shared(lead))
+    assert review.membership.cluster("G", profile).fields[0].label == "Default ID"
+
+
+def test_delete_with_active_tabs_preserves_final_and_undo_history(accounts):
+    """Delete one uploaded file and block stale claims, exports and batched actions."""
+    from review.store import Decision
+
+    lead, alex, blair = accounts("lead"), accounts(), accounts("blair")
+    q = publish(lead, "First", FILE, RAW, IDS)
+    review = Review(open_shared(alex, q.key), alex)
+    review.act("needs_review", "Check")
+    lead.adjudicate(q.key, 0, Decision("match", False, "Confirmed"), lead.inspect(q.key, 0).version)
+    registry = TabSessions()
+    token = registry.save(None, review, {1: (None, "draft", False)}, True)
+    other = publish(lead, "Second", FILE, RAW + b"\n", IDS)
+    Review(open_shared(blair, other.key), blair)
+    assert all(item["locks"] == 1 for item in catalog(lead))
+    delete_queue(lead, q.key, q.publication, q.name)
+    assert [item["dataset"] for item in catalog(lead)] == [other.key]
+    assert last_shared(alex) is None and last_shared(lead).key == other.key
+    assert lead.inspect(other.key, 0).owner == "blair"
+    assert lead.inspect(q.key, 1).owner is None
+    assert lead.history(q.key, -1)[0]["action"] == "queue_deleted"
+    with pytest.raises(QueueChanged):
+        review.act("skip")
+    with pytest.raises(QueueChanged):
+        review.act("undo")
+    with pytest.raises(QueueChanged):
+        review.export_csv()
+    with pytest.raises(WorkError):
+        open_shared(lead, q.key)
+    tab = registry.take(token, SQLiteStore(alex.path))
+    assert tab.store.actor == "alex" and tab.review is None and not tab.drafts
+    new = publish(lead, q.name, FILE, RAW, IDS)
+    assert new.publication != q.publication and new.key == q.key
+    assert lead.inspect(q.key, 0).final.comment == "Confirmed"
+    with pytest.raises(QueueChanged):
+        tab.store.claim_next(q.key, -1, 3)
+    with pytest.raises(QueueChanged):
+        delete_queue(lead, q.key, q.publication, q.name)
+    assert Review(open_shared(tab.store, q.key), tab.store).position == 1
+
+
+def test_republication_does_not_resurrect_old_drafts(accounts):
+    """An identical re-upload still starts a new queue selection for old browser tabs."""
+    lead, alex = accounts("lead"), accounts()
+    queue = publish(lead, "Trial", FILE, RAW, IDS)
+    review = Review(open_shared(alex, queue.key), alex)
+    registry = TabSessions()
+    token = registry.save(None, review, {0: (None, "Discard this", True)}, True)
+    delete_queue(lead, queue.key, queue.publication, queue.name)
+    publish(lead, queue.name, FILE, RAW, IDS)
+    tab = registry.take(token, SQLiteStore(alex.path))
+    assert tab.review is None and tab.drafts == {}
+    assert last_shared(tab.store) is None
