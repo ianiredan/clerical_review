@@ -80,8 +80,10 @@ def view(review: Review, drafts: dict, profile: FieldProfile = DEFAULT) -> dict:
         "clusters": review.membership.summaries(review.position),
         "number": review.position + 1, "total": len(queue),
         "hasLevels": bool(review.levels),
-        "filters": [f"{profile.label(name)} · {', '.join(choices)}"
-                    for name, choices in review.filters.items()],
+        "filters": [
+            f"{profile.label(name)} · {', '.join(map(review.levels[name].display, choices))}"
+            for name, choices in review.filters.items()
+        ],
         "firstPair": review.positions[0] + 1, "lastPair": review.positions[-1] + 1,
         "scope": len(review.positions), "fileCount": len(review.reviewed),
         "count": (len(review.reviewed) if review.allowed is None
@@ -155,7 +157,7 @@ def comparison_filters():
     for index, (name, level) in enumerate(review.levels.items()):
         choices = st.multiselect(
             profile.label(name), level.options, default=review.filters.get(name, ()),
-            placeholder="All levels", key=f"levels_{review.queue.key}_{review.version}_{index}",
+            format_func=level.display, placeholder="All levels", key=f"levels_{review.queue.key}_{review.version}_{index}",
         )
         if choices:
             selection[name] = tuple(choices)

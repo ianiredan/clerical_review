@@ -133,3 +133,39 @@ def test_refresh_preserves_filters_and_uses_the_original_dataset(review):
     assert restored.filters == BOTH and restored.position == 3
     restored.act("match")
     assert restored.position == 1 and restored.store.reviewed(review.queue.key) == {3}
+
+
+@pytest.mark.parametrize("fmt", ["csv", "parquet"])
+def test_gamma_order_preserves_pair_membership_across_comparisons(fmt):
+    """Use the matching column by stem, even when label columns precede the numbers."""
+    df = pd.DataFrame({
+        "id_l": list("abcdef"), "id_r": list("uvwxyz"),
+        "gamma_full_name_label": ["Alpha", "Zulu", "Near", "Other", "Near", None],
+        "gamma_address": [1, 10, 2, 0, 2, -1],
+        "gamma_full_name": pd.array([10, -1, 2, 0, 2, None], dtype="Int64"),
+        "gamma_address_label": ["Street", "Exact", "Close", "Other", "Close", "Unknown"],
+    })
+    raw = df.to_csv(index=False).encode() if fmt == "csv" else df.to_parquet(index=False)
+    levels = comparison_levels(load_queue("ordered." + fmt, raw))
+    names = levels["full_name"]
+    assert names.options == ("Zulu", "Other", "Near", "Alpha", "(Missing)")
+    assert [names.display(x) for x in names.options] == [
+        "-1 = Zulu", "0 = Other", "2 = Near", "10 = Alpha", "(Missing)",
+    ]
+    assert levels["address"].options == ("Unknown", "Other", "Street", "Close", "Exact")
+    assert matching_positions(levels, {"full_name": ("Near",), "address": ("Close",)}, 6) == (2, 4)
+    assert matching_positions(levels, {"full_name": ("Alpha",)}, 6) == (0,)
+
+
+def test_gamma_order_fallbacks_and_repeated_descriptions():
+    """Retain all rows for a shared label and keep nonnumeric options deterministic."""
+    raw = (b"id_l,id_r,gamma_name,gamma_name_label,gamma_city_label,gamma_age\n"
+           b"1,2,10,Same,B,10\n1,3,2,Same,A,2\n1,4,0,,C,-1\n"
+           b"1,5,,Unnumbered,,0\n1,6,invalid,Another,,\n")
+    levels = comparison_levels(load_queue("fallbacks.csv", raw))
+    assert levels["name"].options == ("Gamma 0", "Same", "Another", "Unnumbered")
+    assert levels["name"].display("Same") == "2, 10 = Same"
+    assert levels["name"].display("Gamma 0") == "Gamma 0"
+    assert levels["city"].options == ("A", "B", "C", "(Missing)")
+    assert levels["age"].options == ("Gamma -1", "Gamma 0", "Gamma 2", "Gamma 10", "(Missing)")
+    assert matching_positions(levels, {"name": ("Same",)}, 5) == (0, 1)

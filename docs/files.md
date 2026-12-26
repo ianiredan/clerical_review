@@ -34,7 +34,11 @@ Selected identifiers come first. Selecting one side of a paired field places the
 
 ### Splink comparison labels
 
-Keep the comparison columns in your CSV or Parquet prediction output. Pairwise groups `gamma_full_name` and `gamma_full_name_label` under **Full name**. It reads the supplied label for each pair. If the label is blank or absent, the numeric level appears as **Gamma 2**, **Gamma 0** or the corresponding value. The meaning of a number depends on the Splink model. When both values are absent, the picker offers **(Missing)**. Comparisons with no usable values are omitted.
+Keep the comparison columns in your CSV or Parquet prediction output. Pairwise pairs each `gamma_[comparison]` column with `gamma_[comparison]_label` by name, regardless of column order. For example, if `gamma_full_name` is 2 and `gamma_full_name_label` is “Exact name”, the **Full name** filter shows **2 = Exact name**.
+
+Levels appear in ascending numeric order, so 2 comes before 10. If several levels share a label, one choice lists all their numbers and sorts by the lowest. Selecting it includes every pair with that label. The meaning of each number depends on the Splink model.
+
+A level without a label appears as **Gamma 2** or the corresponding value. Labels without numeric levels follow in alphabetical order. **(Missing)** appears last when both values are blank. Pairwise omits comparisons with no usable values.
 
 Each selected comparison must match at least one of its chosen labels. These filters apply to predictions, since a table of individual cluster members lacks pair-level comparison results. See the [reviewer example](../README.md#filter-pairs-by-splink-comparison).
 

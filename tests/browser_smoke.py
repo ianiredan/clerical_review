@@ -398,14 +398,15 @@ def smoke(page, port, screenshot):
     page.locator('#comment').fill("Draft on unfiltered pair")
     page.get_by_role("button", name="Filter pairs", exact=True).click()
 
-    def select_level(field, option):
+    def select_level(field, option, order):
         page.get_by_role("combobox", name=field, exact=True).click()
+        expect(page.get_by_role("option")).to_have_text(["Select all", *order])
         page.get_by_role("option", name=option, exact=True).click()
         page.get_by_text("Choose one or more Splink labels", exact=False).click()
 
-    select_level("Full name", "Exact name")
+    select_level("Full name", "2 = Exact name", ["1 = Similar name", "2 = Exact name"])
     expect(page.get_by_text("3 of 5 pairs in this selection")).to_be_visible()
-    select_level("Address", "Exact address")
+    select_level("Address", "2 = Exact address", ["0 = Different address", "2 = Exact address"])
     expect(page.get_by_text("2 of 5 pairs in this selection")).to_be_visible()
     if screenshot:
         page.screenshot(path=str(Path(screenshot).with_name("filters.png")))
@@ -414,8 +415,8 @@ def smoke(page, port, screenshot):
     expect(page.locator("#total")).to_have_text("5")
     expect(page.locator("#scope-size")).to_have_text("2 pairs")
     expect(page.locator("#remaining")).to_have_text("2 remaining")
-    expect(page.locator("#criteria")).to_contain_text("Exact name")
-    expect(page.locator("#criteria")).to_contain_text("Exact address")
+    expect(page.locator("#criteria")).to_contain_text("2 = Exact name")
+    expect(page.locator("#criteria")).to_contain_text("2 = Exact address")
     expect(page.locator('[data-action="previous"]')).to_be_disabled()
     if screenshot:
         page.screenshot(path=str(Path(screenshot).with_name("filtered.png")))

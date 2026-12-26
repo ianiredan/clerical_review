@@ -188,7 +188,7 @@ def team(browser):
     # A filter belongs only to the reviewer who applies it.
     click(reset, "filters")
     reset.get_by_role("combobox", name="Name", exact=True).click()
-    reset.get_by_role("option", name="Exact", exact=True).click()
+    reset.get_by_role("option", name="2 = Exact", exact=True).click()
     reset.get_by_text("Choose one or more Splink labels", exact=False).click()
     reset.get_by_role("button", name="Apply filters").click()
     expect(reset.locator("#number")).to_have_text("2")
