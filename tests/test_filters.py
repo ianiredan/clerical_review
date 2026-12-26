@@ -31,7 +31,9 @@ def test_filter_sources_and_combination(fmt):
         "id_l": ["01", "02", "03", "04"], "id_r": ["11", "12", "13", "14"],
         "gamma_full_name": pd.array([2, 1, 0, None], dtype="Int64"),
         "gamma_full_name_label": ["Exact, all names", "Near", None, ""],
-        "gamma_address": [0, 0, -1, 2], "gamma_city_label": ["A", "B", "A", "B"],
+        "gamma_address": [0, 0, -1, 2],
+        "gamma_address_label": ["Different", "Different", "Unknown", "Exact"],
+        "gamma_city_label": ["A", "B", "A", "B"],
         "unrelated": ["ignored"] * 4,
     })
     raw = df.to_csv(index=False).encode() if fmt == "csv" else df.to_parquet(index=False)
@@ -39,12 +41,12 @@ def test_filter_sources_and_combination(fmt):
     levels = comparison_levels(queue)
     assert queue.fields == ("id",) and "unrelated" not in queue.rows
     assert set(levels) == {"full_name", "address", "city"}
-    assert set(levels["full_name"].options) == {"Exact, all names", "Near", "Gamma 0", "(Missing)"}
-    assert set(levels["address"].options) == {"Gamma 0", "Gamma 2", "Gamma -1"}
-    selected = {"full_name": ("Exact, all names", "Near"), "address": ("Gamma 0",)}
+    assert levels["full_name"].options == ("Near", "Exact, all names", "(Missing)")
+    assert levels["address"].options == ("Unknown", "Different", "Exact")
+    selected = {"full_name": ("Exact, all names", "Near"), "address": ("Different",)}
     assert matching_positions(levels, selected, 4) == (0, 1)
     assert matching_positions(levels, {**selected, "city": ("B",)}, 4) == (1,)
-    assert matching_positions(levels, {"full_name": ("(Missing)",)}, 4) == (3,)
+    assert matching_positions(levels, {"full_name": ("(Missing)",)}, 4) == (2, 3)
     assert queue.row(0)["gamma_full_name_label"] == "Exact, all names"
 
 
@@ -149,9 +151,6 @@ def test_gamma_order_preserves_pair_membership_across_comparisons(fmt):
     levels = comparison_levels(load_queue("ordered." + fmt, raw))
     names = levels["full_name"]
     assert names.options == ("Zulu", "Other", "Near", "Alpha", "(Missing)")
-    assert [names.display(x) for x in names.options] == [
-        "-1 = Zulu", "0 = Other", "2 = Near", "10 = Alpha", "(Missing)",
-    ]
     assert levels["address"].options == ("Unknown", "Other", "Street", "Close", "Exact")
     assert matching_positions(levels, {"full_name": ("Near",), "address": ("Close",)}, 6) == (2, 4)
     assert matching_positions(levels, {"full_name": ("Alpha",)}, 6) == (0,)
@@ -163,9 +162,15 @@ def test_gamma_order_fallbacks_and_repeated_descriptions():
            b"1,2,10,Same,B,10\n1,3,2,Same,A,2\n1,4,0,,C,-1\n"
            b"1,5,,Unnumbered,,0\n1,6,invalid,Another,,\n")
     levels = comparison_levels(load_queue("fallbacks.csv", raw))
-    assert levels["name"].options == ("Gamma 0", "Same", "Another", "Unnumbered")
-    assert levels["name"].display("Same") == "2, 10 = Same"
-    assert levels["name"].display("Gamma 0") == "Gamma 0"
+    assert levels["name"].options == ("Same", "Another", "Unnumbered", "(Missing)")
     assert levels["city"].options == ("A", "B", "C", "(Missing)")
-    assert levels["age"].options == ("Gamma -1", "Gamma 0", "Gamma 2", "Gamma 10", "(Missing)")
+    assert "age" not in levels
     assert matching_positions(levels, {"name": ("Same",)}, 5) == (0, 1)
+
+
+def test_no_generated_gamma_options_or_numeric_prefixes(review):
+    """Hide numeric-only comparisons and keep the active filter summary label-only."""
+    raw = b"id_l,id_r,gamma_age,gamma_name,gamma_name_label\n1,2,0,2,  \n"
+    assert not comparison_levels(load_queue("unlabelled.csv", raw))
+    review.set_filters(BOTH)
+    assert view(review, {})["filters"] == ["Full name · Exact name", "Address · Exact address"]

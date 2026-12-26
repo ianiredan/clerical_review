@@ -85,9 +85,9 @@ All four decisions count towards file progress. To skip a pair without recording
 
 ## Filter pairs by Splink comparison
 
-Use **Filter pairs** to work through pairs with a common pattern of agreements. The button appears when the prediction file includes [Splink comparison labels or levels](docs/files.md#splink-comparison-labels).
+Use **Filter pairs** to work through pairs with a common pattern of agreements. The button appears when the prediction file includes [Splink comparison labels](docs/files.md#splink-comparison-labels).
 
-Try the [five-pair example](examples/comparison-filters.csv). Open **Filter pairs**, choose **2 = Exact name** under **Full name** and **2 = Exact address** under **Address**, then choose **Apply filters**. Pairs 2 and 4 meet both conditions. Adding **1 = Similar name** under **Full name** also includes pairs 1 and 5. Leave a comparison blank to accept any of its levels.
+Try the [five-pair example](examples/comparison-filters.csv). Open **Filter pairs**, choose **Exact name** under **Full name** and **Exact address** under **Address**, then choose **Apply filters**. Pairs 2 and 4 meet both conditions. Adding **Similar name** under **Full name** also includes pairs 1 and 5. Leave a comparison blank to accept any of its levels.
 
 The preview counts all matching pairs, including completed reviews. Pairwise keeps the original file numbers and limits navigation, progress, available work and supervisor referrals to your selection. In a cluster you can still see every record. Pairs marked **Outside filters** stay out of the decision and score ranking.
 

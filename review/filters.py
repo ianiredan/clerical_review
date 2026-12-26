@@ -1,5 +1,5 @@
 """Splink comparison filters over original, zero-based prediction positions."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import pandas as pd
 
@@ -14,61 +14,37 @@ class ComparisonLevels:
     """Keep a compact code per pair and the original descriptions for the picker."""
     options: tuple[str, ...]
     codes: pd.Series
-    descriptions: dict[str, str] = field(default_factory=dict)
-
-    def display(self, option: str) -> str:
-        """Show the paired gamma value without changing the label used for filtering."""
-        return self.descriptions.get(option, option)
 
 
-def _ordered_levels(labels: pd.Series, raw: pd.Series | None) -> ComparisonLevels | None:
-    """Sort the distinct labels by numeric gamma, then encode rows in that same order."""
-    values = labels
-    numeric = pd.Series(pd.NA, index=labels.index, dtype="Float64")
-    if raw is not None:
-        text = raw.astype("string")
-        text = text.mask(text.str.strip() == "")
-        values = labels.fillna("Gamma " + text)
-        numeric = pd.to_numeric(text, errors="coerce").replace([float("inf"), -float("inf")], pd.NA)
-    if values.isna().all():
-        return None
-
-    # Keep one choice per label, even if a file reuses a description at several levels.
-    # Unnumbered labels sort after numbered choices. True blanks always come last.
-    ranks = numeric.groupby(values, sort=True).min().sort_values(kind="stable")
-    options = list(ranks.index)
-    if values.isna().any() and "(Missing)" not in options:
+def _ordered_levels(labels: pd.Series, raw: pd.Series | None) -> ComparisonLevels:
+    """Use numeric gamma only for ordering. Keep the supplied label as the filter value."""
+    if raw is None:
+        options = sorted(labels.dropna().unique())
+    else:
+        numeric = pd.to_numeric(raw, errors="coerce").replace([float("inf"), -float("inf")], pd.NA)
+        # Repeated descriptions stay together at their lowest level. Alphabetical order
+        # breaks ties and keeps labels without a numeric sort key at the end.
+        ranks = numeric.groupby(labels, sort=True).min().sort_values(kind="stable")
+        options = list(ranks.index)
+    if labels.isna().any() and "(Missing)" not in options:
         options.append("(Missing)")
-    codes = pd.Categorical(values.fillna("(Missing)"), categories=options).codes
-
-    descriptions = {}
-    if raw is not None:
-        pairs = pd.DataFrame({"label": labels, "gamma": numeric}).dropna().drop_duplicates()
-        for label, group in pairs.sort_values("gamma").groupby("label"):
-            numbers = ", ".join(str(int(n)) if int(n) == n else str(n) for n in group["gamma"])
-            descriptions[label] = f"{numbers} = {label}"
-    return ComparisonLevels(tuple(options), pd.Series(codes), descriptions)
+    codes = pd.Categorical(labels.fillna("(Missing)"), categories=options).codes
+    return ComparisonLevels(tuple(options), pd.Series(codes))
 
 
 def comparison_levels(queue: Queue) -> dict[str, ComparisonLevels]:
-    """Prefer a supplied label for each pair, falling back to its literal gamma level."""
+    """Build filters only from populated gamma_[comparison]_label columns."""
     if queue.member_file:
         return {}
-    columns = gamma_columns(queue.rows.columns)
     levels = {}
-    for column in columns:
-        name = column.removeprefix("gamma_").removesuffix("_label")
-        if name in levels:
+    for column in gamma_columns(queue.rows.columns):
+        if not column.endswith("_label"):
             continue
-        raw = f"gamma_{name}"
-        label = raw + "_label"
-        values = pd.Series(pd.NA, index=queue.rows.index, dtype="string")
-        if label in columns:
-            values = queue.rows[label].astype("string")
-            values = values.mask(values.str.strip() == "")
-        level = _ordered_levels(values, queue.rows[raw] if raw in columns else None)
-        if level is not None:
-            levels[name] = level
+        raw = column.removesuffix("_label")
+        labels = queue.rows[column].astype("string")
+        labels = labels.mask(labels.str.strip() == "")
+        if labels.notna().any():
+            levels[raw.removeprefix("gamma_")] = _ordered_levels(labels, queue.rows.get(raw))
     return levels
 
 

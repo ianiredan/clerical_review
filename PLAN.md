@@ -11,7 +11,7 @@ Pairwise takes prediction or cluster files as input and returns human decisions 
 | Area | Current behaviour |
 | --- | --- |
 | Import and identity | Reads CSV and Parquet, detects `_l` and `_r` fields and accepts composite identifiers for each side. A file digest and queue position identify each pair. Reopening identical bytes restores its history. |
-| Comparison filters | Reviewers can combine Splink labels per tab. Each filter lists levels in ascending numeric order alongside their labels. Original file positions identify pairs throughout navigation, locking and filtered cluster saves. |
+| Comparison filters | Reviewers can combine Splink labels per tab. Each filter displays the supplied labels in ascending numeric gamma order. Original file positions identify pairs throughout navigation, locking and filtered cluster saves. |
 | Comparison | Shows identifiers first without highlighting. Colours and character edits distinguish agreement, disagreement and missing values. Field order, labels, linked alias lists, nicknames, numbered street hints (`1 = 1st = First`), formatting and date checks are configurable. |
 | Pair review | Supports comments, four decision actions, keyboard shortcuts, progress, direct navigation, skipping, automatic advance, revisions and undo. Match probability and weight stay hidden until requested. |
 | Cluster review | Accepts paired predictions or one row per cluster member. Shows one row per member, pins the reference and places each candidate pair’s checkbox beside its record. Counts members and flags uncertain counts. Reviewers can preview and save multiple matches and non-matches together, then undo the batch as one action. |
@@ -44,7 +44,7 @@ The application uses Python 3.11+ with pip and venv. [requirements.txt](requirem
 
 ## Verification baseline
 
-On 26 December 2026, **227 automated tests passed** on Python 3.13.2 with pytest. The [test suite](tests/) covers shared publication, queue maintenance and selection, import fidelity, comparison rules, cluster membership, batch rollback, concurrent claims, stale writes, supervisor decisions, audit protections and session recovery.
+On 26 December 2026, **228 automated tests passed** on Python 3.13.2 with pytest. The [test suite](tests/) covers shared publication, queue maintenance and selection, import fidelity, comparison rules, cluster membership, batch rollback, concurrent claims, stale writes, supervisor decisions, audit protections and session recovery.
 
 The separate [solo](tests/browser_smoke.py) and [team](tests/browser_team.py) browser checks exercise the rendered workflows. Run them against disposable databases using the [test instructions](docs/setup.md#run-the-tests). These checks cover functional behaviour. Sustained reviewer throughput, larger queues and production recovery still need validation.
 

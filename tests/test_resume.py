@@ -326,11 +326,11 @@ def test_edit_ids_rebuilds_membership_and_keeps_decisions_and_locks(accounts):
     from review.ui import view
 
     lead, alex = accounts("lead"), accounts()
-    raw = (b"cluster_id,registry_l,roll_r,name_l,name_r,gamma_name\n"
-           b"A,001,002,Lee,Li,1\nA,001,003,Lee,Lia,1\n")
+    raw = (b"cluster_id,registry_l,roll_r,name_l,name_r,gamma_name,gamma_name_label\n"
+           b"A,001,002,Lee,Li,1,Similar\nA,001,003,Lee,Lia,1,Similar\n")
     q = publish(lead, "Original", FILE, raw, ())
     review = Review(open_shared(alex, q.key), alex)
-    review.set_filters({"name": ("Gamma 1",)})
+    review.set_filters({"name": ("Similar",)})
     review.act("match", "Retain this", True)
     assert len(review.membership.cluster("A").members) == 4
     settings = queue_settings(lead, q.key, q.publication)
@@ -345,7 +345,7 @@ def test_edit_ids_rebuilds_membership_and_keeps_decisions_and_locks(accounts):
         review.export_csv()
     review.update_settings(last_shared(alex))
     assert review.position == 1 and review.editable and review.reviewed == {0}
-    assert review.filters == {"name": ("Gamma 1",)}
+    assert review.filters == {"name": ("Similar",)}
     assert review.queue.name == "New name" and review.queue.identifiers == ids
     cluster = review.membership.cluster("A")
     assert len(cluster.members) == 3 and cluster.fields[0].label == "Registry ID / Roll ID"
